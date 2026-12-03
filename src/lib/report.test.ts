@@ -27,7 +27,7 @@ const E1_CERTA = {
 }
 
 const E2_CERTA = {
-  dimensoes: ['espaco', 'tempo', 'sincronizacao'],
+  dimensoes: [],
   rodada3: ['espaco', 'sincronizacao'],
   justificativa: 'Quem não estava online na hora não recebeu.',
 }
@@ -38,19 +38,17 @@ it('gabarita corretamente as estações 1, 2 e 3', () => {
   expect(scoreE1({ ...E1_CERTA, evento: 'assistir' })).toBe(3)
   expect(correctE1({ ...E1_CERTA, evento: 'assistir' })).toBe(false)
 
-  expect(gradeE2(E2_CERTA)).toEqual({ dimensoesOk: true, rodada3Ok: true, ok: true })
+  expect(gradeE2(E2_CERTA)).toEqual({ rodada3Ok: true, ok: true })
   expect(correctE2(E2_CERTA)).toBe(true)
-  // Marcar "tempo" na rodada 3 é incorreto
+  // Marcar "tempo" a mais é incorreto
   expect(gradeE2({ ...E2_CERTA, rodada3: ['espaco', 'tempo', 'sincronizacao'] })).toEqual({
-    dimensoesOk: true,
     rodada3Ok: false,
     ok: false,
   })
-  // Marcar distrator nas dimensões é incorreto
+  // dimensoes no payload é ignorada na correção (só rodada3 conta)
   expect(gradeE2({ ...E2_CERTA, dimensoes: ['espaco', 'tempo', 'desempenho'] })).toEqual({
-    dimensoesOk: false,
     rodada3Ok: true,
-    ok: false,
+    ok: true,
   })
 
   expect(correctE3({ escolha: 'B', justificativa: 'Evita polling' })).toBe(true)
@@ -194,11 +192,11 @@ it('pontua estações 1, 2, 3 e encomenda conforme a regra da aula inteira', () 
   expect(scoreE1Points({ publicadora: 'canal', assinante: '', evento: '', subscribe: '' })).toBe(25)
   expect(scoreE1Points({})).toBe(0)
 
-  // Estação 2: +50 dimensões exatas +50 rodada 3 exata
+  // Estação 2: +100 se rodada3 estiver exatamente correta
   expect(scoreE2Points(E2_CERTA)).toBe(100)
-  expect(scoreE2Points({ ...E2_CERTA, rodada3: ['espaco', 'tempo', 'sincronizacao'] })).toBe(50)
-  expect(scoreE2Points({ ...E2_CERTA, dimensoes: ['espaco', 'tempo'] })).toBe(50)
-  expect(scoreE2Points({ dimensoes: ['desempenho'], rodada3: ['seguranca'], justificativa: '' })).toBe(0)
+  expect(scoreE2Points({ ...E2_CERTA, rodada3: ['espaco', 'tempo', 'sincronizacao'] })).toBe(0)
+  expect(scoreE2Points({ ...E2_CERTA, rodada3: ['espaco'] })).toBe(0)
+  expect(scoreE2Points({ dimensoes: [], rodada3: ['seguranca'], justificativa: '' })).toBe(0)
   expect(scoreE2Points(null)).toBe(0)
 
   // Estação 3: +100 se proposta B
@@ -227,7 +225,7 @@ it('calcula pontuação individual e placar da aula inteira, ignorando palavra, 
     s('voto', { rodada: 3, justificativa: 'Melhor' }),
     s('palpite', { texto: 'Observer' }),
     s('e1', { ...E1_CERTA, evento: 'assistir' }), // 75
-    s('e2', { ...E2_CERTA, rodada3: ['espaco'] }), // 50
+    s('e2', { ...E2_CERTA, rodada3: ['espaco'] }), // 0 (parcial)
     s('e3', { escolha: 'B', justificativa: 'Observer' }), // 100
     s('encomenda', { cenario: 'Voos', publicadora: 'Monitor', evento: 'caiu', assinantes: ['App'] }), // 50
   ]
@@ -238,12 +236,12 @@ it('calcula pontuação individual e placar da aula inteira, ignorando palavra, 
     r3: 145,
     jogo: 375,
     e1: 75,
-    e2: 50,
+    e2: 0,
     e3: 100,
     encomenda: 50,
-    total: 650,
+    total: 600,
   })
-  expect(formatLessonBreakdown(anaScore)).toBe('Jogo 375 (120/110/145) · E1 75 · E2 50 · E3 100 · Encomenda 50')
+  expect(formatLessonBreakdown(anaScore)).toBe('Jogo 375 (120/110/145) · E1 75 · E2 0 · E3 100 · Encomenda 50')
   // Acumulado parcial até e1 (não inclui e2/e3/encomenda)
   expect(scoreStudentLesson(anaRows, 'e1').total).toBe(450)
   // Só palavra/palpite/voto → 0 pts
@@ -262,8 +260,8 @@ it('calcula pontuação individual e placar da aula inteira, ignorando palavra, 
     ['u4', 'Duda'],
   ])
   const allRows = [
-    ...anaRows.map((r) => ({ user_id: 'u1', ...r })), // Ana: 650
-    // Bia: jogo 300 (r1=100, r2=100, r3=100) + e1=100 + e2=100 + e3=100 + encomenda=50 = 650 (empata com Ana!)
+    ...anaRows.map((r) => ({ user_id: 'u1', ...r })), // Ana: 600
+    // Bia: jogo 300 (r1=100, r2=100, r3=100) + e1=100 + e2=100 + e3=100 + encomenda=50 = 650
     { user_id: 'u2', step: 'r1', payload: { visitas: 0, atraso_ms: 10000 } }, // 100
     { user_id: 'u2', step: 'r2', payload: { inuteis: 0, atraso_ms: 10000, certo: true, comprou: true } }, // 100
     { user_id: 'u2', step: 'r3', payload: { assinou: 'nebula', atraso_ms: 10000 } }, // 100
@@ -283,8 +281,8 @@ it('calcula pontuação individual e placar da aula inteira, ignorando palavra, 
   ]
   const board = scoreLesson(allRows, names)
   expect(board.map((e) => [e.name, e.jogo, e.e1, e.e2, e.e3, e.encomenda, e.total])).toEqual([
-    ['Ana', 375, 75, 50, 100, 50, 650],
     ['Bia', 300, 100, 100, 100, 50, 650],
+    ['Ana', 375, 75, 0, 100, 50, 600],
     ['Caio', 0, 100, null, 100, null, 200],
   ])
 })

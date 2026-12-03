@@ -180,14 +180,14 @@ describe('agregações da turma compartilhadas (telão e celular)', () => {
     expect(s.questions[3].options.find((o) => o.id === 'publicar')?.count).toBe(1)
   })
 
-  it('agrega Estação 2 (dimensões do artigo e rodada 3)', () => {
+  it('agrega Estação 2 (marcações da pergunta única)', () => {
     const subs = [
       makeSub({
         id: 'e2-1',
         user_id: 'u1',
         step: 'e2',
         payload: {
-          dimensoes: ['espaco', 'tempo', 'sincronizacao'],
+          dimensoes: [],
           rodada3: ['espaco', 'sincronizacao'],
           justificativa: 'Sem tempo',
         },
@@ -197,7 +197,7 @@ describe('agregações da turma compartilhadas (telão e celular)', () => {
         user_id: 'u2',
         step: 'e2',
         payload: {
-          dimensoes: ['espaco', 'desempenho'],
+          dimensoes: [],
           rodada3: ['espaco', 'tempo'],
           justificativa: 'Acho que tempo',
         },
@@ -206,10 +206,10 @@ describe('agregações da turma compartilhadas (telão e celular)', () => {
     const s = summarizeE2(subs)
     expect(s.total).toBe(2)
     expect(s.allCorrect).toBe(1)
-    expect(s.dimensoes.find((o) => o.id === 'espaco')).toMatchObject({ count: 2, ratio: 1, correct: true })
-    expect(s.dimensoes.find((o) => o.id === 'desempenho')).toMatchObject({ count: 1, ratio: 0.5, correct: false })
-    expect(s.rodada3.find((o) => o.id === 'tempo')).toMatchObject({ count: 1, ratio: 0.5, correct: false })
-    expect(s.rodada3.find((o) => o.id === 'sincronizacao')).toMatchObject({ count: 1, ratio: 0.5, correct: true })
+    expect(s.opcoes.find((o) => o.id === 'espaco')).toMatchObject({ count: 2, ratio: 1, correct: true })
+    expect(s.opcoes.find((o) => o.id === 'tempo')).toMatchObject({ count: 1, ratio: 0.5, correct: false })
+    expect(s.opcoes.find((o) => o.id === 'sincronizacao')).toMatchObject({ count: 1, ratio: 0.5, correct: true })
+    expect(s.opcoes.find((o) => o.id === 'desempenho')).toMatchObject({ count: 0, ratio: 0, correct: false })
   })
 
   it('agrega Estação 3 (Proposta A vs B)', () => {

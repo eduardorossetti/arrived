@@ -1,5 +1,5 @@
 import { BLOOM_LEVELS, ESTACAO1, ESTACAO2, ESTACAO3, RELATORIO } from './content'
-import { e1Mistakes, formatE1MistakeShort, reviewGuess, reviewObserverModel } from './feedback'
+import { e1Mistakes, e2MistakeNotes, formatE1MistakeShort, reviewGuess, reviewObserverModel } from './feedback'
 import {
   buildLeaderboard,
   formatDelay,
@@ -42,9 +42,8 @@ function sameSet(a: readonly string[], b: readonly string[]) {
 
 export function gradeE2(payload: unknown) {
   const ans = station2(payload)
-  const dimensoesOk = sameSet(ans.dimensoes, ESTACAO2.gabarito.dimensoes)
-  const rodada3Ok = sameSet(ans.rodada3, ESTACAO2.gabarito.rodada3)
-  return { dimensoesOk, rodada3Ok, ok: dimensoesOk && rodada3Ok }
+  const rodada3Ok = sameSet(ans.rodada3, ESTACAO2.gabarito)
+  return { rodada3Ok, ok: rodada3Ok }
 }
 
 export const correctE2 = (payload: unknown) => gradeE2(payload).ok
@@ -62,8 +61,7 @@ export function scoreE1Points(payload: unknown): number {
 }
 
 export function scoreE2Points(payload: unknown): number {
-  const g = gradeE2(payload)
-  return (g.dimensoesOk ? 50 : 0) + (g.rodada3Ok ? 50 : 0)
+  return gradeE2(payload).ok ? 100 : 0
 }
 
 export function scoreE3Points(payload: unknown): number {
@@ -196,7 +194,7 @@ export function studentReport(rows: ReportRow[]) {
     RELATORIO.palavra(payloadString(by.palavra?.payload, 'texto')),
     gameParts.join(' · '),
     e1Hits !== null ? `${RELATORIO.e1(e1Hits, ESTACAO1.perguntas.length)} (${lessonScore.e1} pts)` : '',
-    e2Grade ? `${RELATORIO.e2(e2Grade.ok, e2Grade.dimensoesOk, e2Grade.rodada3Ok)} (${lessonScore.e2} pts)` : '',
+    e2Grade ? `${RELATORIO.e2(e2Grade.ok)} (${lessonScore.e2} pts)` : '',
     e3
       ? `${RELATORIO.e3(e3.escolha, correctE3(by.e3.payload), !!e3.justificativa.trim())} (${lessonScore.e3} pts)`
       : '',
@@ -206,9 +204,10 @@ export function studentReport(rows: ReportRow[]) {
   const guess = payloadString(by.palpite?.payload, 'texto')
   const guessFeedback = reviewGuess(guess)
   const e1ErrorNotes = by.e1 ? e1Mistakes(by.e1.payload).map(formatE1MistakeShort) : []
+  const e2ErrorNotes = by.e2 ? e2MistakeNotes(by.e2.payload) : []
   const orderReview = order ? reviewObserverModel(order) : []
   const orderNotes = orderReview.map((item) => `${item.icon} ${item.text}`)
-  const notesByLevel: string[][] = [[], [], e1ErrorNotes, [], [], orderNotes]
+  const notesByLevel: string[][] = [[], [], e1ErrorNotes, e2ErrorNotes, [], orderNotes]
 
   return {
     r1,

@@ -395,12 +395,9 @@ export function StationPrompt({ id, host = false }: { id: 'e1' | 'e2' | 'e3'; ho
         {host && (
           <div className="cards2 e2-host-questions">
             <article className="concept">
-              <h3>{ESTACAO2.perguntaDimensoes}</h3>
+              <h3>{ESTACAO2.pergunta}</h3>
               <p className="hint">{ESTACAO2.opcoes.map((o) => o.nome).join(' · ')}</p>
-            </article>
-            <article className="concept">
-              <h3>{ESTACAO2.perguntaRodada3}</h3>
-              <p className="hint">Marque as opções e escreva uma justificativa curta.</p>
+              <p className="hint">Marque as opções; justificativa opcional.</p>
             </article>
           </div>
         )}
@@ -453,5 +450,27 @@ export function PlatformReveal() {
         ))}
       </div>
     </Sheet>
+  )
+}
+
+export function E2Explicacao() {
+  return (
+    <div className="e2-explicacao">
+      <p className="e2-explicacao-intro">{ESTACAO2.explicacao}</p>
+      <ul className="e2-explicacao-list">
+        {ESTACAO2.explicacaoItens.map((item) => (
+          <li key={item.nome} className={item.garantido ? 'e2-exp-ok' : 'e2-exp-no'}>
+            <span className="e2-exp-mark" aria-hidden="true">
+              {item.garantido ? '✔' : '✘'}
+            </span>
+            <span>
+              <b>{item.nome}:</b> {item.definicao} <b>{item.rodada3.slice(0, item.rodada3.indexOf(':') + 1)}</b>
+              {item.rodada3.slice(item.rodada3.indexOf(':') + 1)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="e2-explicacao-nota">{ESTACAO2.explicacaoNota}</p>
+    </div>
   )
 }

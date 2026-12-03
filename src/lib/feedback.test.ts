@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ESTACAO1, VOTO } from './content'
 import {
   e1Mistakes,
+  e2MistakeNotes,
   formatE1MistakeShort,
   getVoteFeedback,
   looksLikePastEvent,
@@ -153,6 +154,31 @@ describe('Estação 1 — porquê de cada alternativa errada', () => {
     expect(mistakes[0].marcou).toBeNull()
     expect(mistakes[0].porque).toBeNull()
     expect(formatE1MistakeShort(mistakes[0])).toContain('sem resposta')
+  })
+})
+
+describe('e2MistakeNotes (Estação 2)', () => {
+  it('não gera notas quando o gabarito está exato', () => {
+    expect(
+      e2MistakeNotes({
+        dimensoes: [],
+        rodada3: ['espaco', 'sincronizacao'],
+        justificativa: '',
+      }),
+    ).toEqual([])
+  })
+
+  it('explica Tempo e distratores quando marcados', () => {
+    const notes = e2MistakeNotes({
+      dimensoes: [],
+      rodada3: ['espaco', 'tempo', 'desempenho'],
+      justificativa: '',
+    })
+    expect(notes).toHaveLength(2)
+    expect(notes[0]).toMatch(/não precisam estar conectadas ao mesmo tempo/i)
+    expect(notes[0]).toMatch(/não ficou guardado/i)
+    expect(notes[0]).not.toMatch(/time decoupling/i)
+    expect(notes[1]).toMatch(/não são formas de desacoplamento/i)
   })
 })
 

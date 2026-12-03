@@ -1,5 +1,5 @@
 import { type E1Question, ESTACAO1, VOTO } from './content'
-import { orderPayload, station1 } from './payload'
+import { orderPayload, station1, station2 } from './payload'
 
 function normalizeText(raw: string): string {
   return raw.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -226,6 +226,21 @@ export function formatE1MistakeShort(m: E1Mistake): string {
     return `✘ ${m.papel}: marcou "${m.marcou}" — ${m.porque} (Correta: ${m.correta})`
   }
   return `✘ ${m.papel}: sem resposta marcada (Correta: ${m.correta})`
+}
+
+/** Feedback formativo para escolhas erradas na Estação 2 (só opções marcadas a mais). */
+export function e2MistakeNotes(payload: unknown): string[] {
+  const { rodada3 } = station2(payload)
+  const notes: string[] = []
+  if (rodada3.includes('tempo')) {
+    notes.push(
+      'Tempo: as partes não precisam estar conectadas ao mesmo tempo; o aviso espera por quem está desconectado. Não foi garantido na rodada 3: a loja só avisou quem estava conectado e inscrito no instante da chegada. Quem entrou ou assinou depois perdeu o aviso, porque ele não ficou guardado.',
+    )
+  }
+  if (rodada3.includes('desempenho') || rodada3.includes('seguranca')) {
+    notes.push('Desempenho e segurança não são formas de desacoplamento no artigo.')
+  }
+  return notes
 }
 
 export type GuessFeedback = {

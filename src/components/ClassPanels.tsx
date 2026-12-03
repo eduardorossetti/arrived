@@ -355,26 +355,20 @@ export function StudentStationClassSummary({
       <Sheet title="Desempenho da turma" className="student-class-sheet student-result-class">
         <p className="hint student-class-count">
           {s.total} {s.total === 1 ? 'resposta' : 'respostas'} da turma
-          {s.total > 0 ? ` · ${pct(s.allCorrectRatio)} acertaram o gabarito completo` : ''}
+          {s.total > 0 ? ` · ${pct(s.allCorrectRatio)} acertaram o gabarito` : ''}
         </p>
-        <div className="cards2 student-station-grid">
-          <div className="stat-card">
-            <h3>1. Formas de desacoplamento no artigo</h3>
-            {s.dimensoes.map((o) => (
-              <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
-            ))}
-          </div>
-          <div className="stat-card">
-            <h3>2. Garantidas na rodada 3</h3>
-            {s.rodada3.map((o) => (
-              <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
-            ))}
-          </div>
+        <div className="stat-card e2-single-chart">
+          <h3>Marcações da turma</h3>
+          {s.opcoes.map((o) => (
+            <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
+          ))}
         </div>
-        <div className="student-subpanel">
-          <h3>Justificativas da turma</h3>
-          <AnswersList items={justifications} compact />
-        </div>
+        {justifications.length > 0 && (
+          <div className="student-subpanel">
+            <h3>Justificativas da turma</h3>
+            <AnswersList items={justifications} compact />
+          </div>
+        )}
       </Sheet>
     )
   }

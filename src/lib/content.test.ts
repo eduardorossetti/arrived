@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ESTACAO2, FALAS } from './content'
+import { APOIO_PROFESSOR, ESTACAO2, FALAS } from './content'
 
 describe('ESTACAO2 seção 2 na íntegra', () => {
   it('expõe enunciado de leitura da seção e fonte JCR', () => {
@@ -23,16 +23,33 @@ describe('ESTACAO2 seção 2 na íntegra', () => {
     expect(ESTACAO2.trecho.paragrafos[8]?.traducao).toMatch(/^Classificações complementares/)
   })
 
-  it('mantém perguntas, opções e gabarito da pesquisa', () => {
-    expect(ESTACAO2.perguntaDimensoes).toContain('três formas de desacoplamento')
-    expect(ESTACAO2.gabarito.dimensoes).toEqual(['espaco', 'sincronizacao', 'tempo'])
-    expect(ESTACAO2.gabarito.rodada3).toEqual(['espaco', 'sincronizacao'])
+  it('mantém pergunta única, opções e gabarito da pesquisa', () => {
+    expect(ESTACAO2.pergunta).toBe(
+      'Segundo as definições do artigo, quais formas de desacoplamento a assinatura da rodada 3 garantiu?',
+    )
+    expect(ESTACAO2.gabarito).toEqual(['espaco', 'sincronizacao'])
     expect(ESTACAO2.opcoes.map((o) => o.id)).toEqual(['espaco', 'tempo', 'sincronizacao', 'desempenho', 'seguranca'])
   })
 
-  it('atualiza a fala do professor para a seção 2 na íntegra', () => {
+  it('atualiza a fala do professor para a seção 2 na íntegra e pergunta única', () => {
     expect(FALAS.e2).toMatch(/seção 2/i)
     expect(FALAS.e2).toMatch(/íntegra|integra/i)
+    expect(FALAS.e2).toMatch(/formas de desacoplamento a assinatura da rodada 3/i)
+    expect(FALAS.e2).not.toMatch(/três formas de desacoplamento do artigo e quais delas/i)
     expect(FALAS.e2).not.toMatch(/vejam o resumo e a seção 2/i)
+  })
+
+  it('dá ao professor um exemplo de código por rodada no diagnóstico', () => {
+    const blocos = APOIO_PROFESSOR.diagnostico ?? []
+    expect(blocos.map((b) => b.titulo)).toEqual([
+      'Rodada 1 — ficar perguntando',
+      'Rodada 2 — avisar todo mundo',
+      'Rodada 3 — assinar e ser chamado',
+    ])
+    expect(blocos[0]?.codigo).toMatch(/consultarStatus/)
+    expect(blocos[1]?.codigo).toMatch(/todosOsClientes/)
+    expect(blocos[2]?.codigo).toMatch(/assinante\.update/)
+    expect(FALAS.e2_resultado).toMatch(/não ficou guardado/)
+    expect(FALAS.e2_resultado).toMatch(/formas de desacoplamento/)
   })
 })

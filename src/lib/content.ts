@@ -317,8 +317,7 @@ export const ESTACAO2 = {
       },
     ],
   },
-  perguntaDimensoes: '1. Quais são as três formas de desacoplamento descritas no artigo?',
-  perguntaRodada3: '2. Quais delas a assinatura da rodada 3 garantiu no jogo?',
+  pergunta: 'Segundo as definições do artigo, quais formas de desacoplamento a assinatura da rodada 3 garantiu?',
   opcoes: [
     { id: 'espaco' as const, nome: 'Espaço' },
     { id: 'tempo' as const, nome: 'Tempo' },
@@ -326,12 +325,30 @@ export const ESTACAO2 = {
     { id: 'desempenho' as const, nome: 'Desempenho' },
     { id: 'seguranca' as const, nome: 'Segurança' },
   ],
-  gabarito: {
-    dimensoes: ['espaco', 'sincronizacao', 'tempo'] as E2OptionId[],
-    rodada3: ['espaco', 'sincronizacao'] as E2OptionId[],
-  },
-  explicacao:
-    'O artigo define espaço, tempo e sincronização. Na rodada 3 houve espaço (a loja não precisa conhecer as classes concretas de quem assinou) e sincronização (o cliente não fica consultando/bloqueado), mas NÃO tempo: quem não estava conectado como assinante no instante da chegada perdeu o aviso.',
+  gabarito: ['espaco', 'sincronizacao'] as E2OptionId[],
+  explicacao: 'O artigo define três formas de desacoplamento entre quem publica e quem assina:',
+  explicacaoItens: [
+    {
+      garantido: true,
+      nome: 'Espaço',
+      definicao: 'as partes não precisam se conhecer.',
+      rodada3: 'Garantido: a loja só avisou "quem assinou o Nébula", sem saber quem eram vocês nem quantos eram.',
+    },
+    {
+      garantido: true,
+      nome: 'Sincronização',
+      definicao: 'ninguém fica parado esperando; o aviso chega enquanto você faz outra coisa.',
+      rodada3: 'Garantido: vocês não precisaram ficar indo à loja conferir; a carta chegou em casa.',
+    },
+    {
+      garantido: false,
+      nome: 'Tempo',
+      definicao: 'as partes não precisam estar conectadas ao mesmo tempo; o aviso espera por quem está desconectado.',
+      rodada3:
+        'Não garantido: a loja só avisou quem estava conectado e inscrito no instante da chegada. Quem entrou ou assinou depois perdeu o aviso, porque ele não ficou guardado.',
+    },
+  ],
+  explicacaoNota: 'Desempenho e segurança não são formas de desacoplamento no artigo.',
 }
 
 export const ESTACAO3 = {
@@ -425,10 +442,10 @@ export const RELATORIO = {
     acertos === total
       ? `Identificou os ${total}/${total} papéis do Observer no canal de vídeos ✔.`
       : `Acertou ${acertos} de ${total} papéis no canal de vídeos ✘.`,
-  e2: (ok: boolean, dimOk: boolean, r3Ok: boolean) =>
+  e2: (ok: boolean) =>
     ok
-      ? 'Identificou as três dimensões (espaço, tempo, sincronização) e reconheceu espaço + sincronização na rodada 3 ✔.'
-      : `Pesquisa em Eugster et al. (2003): ${dimOk ? 'dimensões ✔' : 'dimensões ✘ (espaço, tempo, sincronização)'}; ${r3Ok ? 'rodada 3 ✔' : 'rodada 3 ✘ (espaço e sincronização, sem tempo)'}.`,
+      ? 'Reconheceu espaço + sincronização na assinatura da rodada 3 ✔.'
+      : 'Pesquisa em Eugster et al. (2003): rodada 3 ✘ (espaço e sincronização, sem tempo).',
   e3: (escolha: string, ok: boolean, justificou: boolean) =>
     `${ok ? `Aprovou a proposta ${escolha} (Observer) ✔` : `Aprovou a proposta ${escolha || '—'} ✘ — correta: B (Observer aplica princípio aberto/fechado, cria relações em tempo de execução e evita consultas inúteis)`}${justificou ? '' : ' (sem justificativa registrada)'}.`,
   encomenda: (cenario: string, qtdAssinantes: number) =>
@@ -443,6 +460,75 @@ export const REFERENCIAS = [
   'Eugster, P. T.; Felber, P. A.; Guerraoui, R.; Kermarrec, A.-M. (2003). The Many Faces of Publish/Subscribe. ACM Computing Surveys, 35(2), 114–131. https://doi.org/10.1145/857076.857078',
   'Ferraz, A. P. C. M.; Belhot, R. V. (2010). Taxonomia de Bloom: revisão teórica e apresentação das adequações do instrumento para definição de objetivos instrucionais. Gestão & Produção, 17(2).',
 ]
+
+export type ApoioBloco = {
+  titulo: string
+  nota: string
+  codigo?: string
+}
+
+const EXEMPLO_R1: ApoioBloco = {
+  titulo: 'Rodada 1 — ficar perguntando',
+  nota: 'A tela pergunta o tempo todo se o objeto mudou. Perguntar demais gasta chamada; perguntar de menos deixa a tela velha.',
+  codigo: [
+    'a cada 2 segundos:',
+    '    status = pedido.consultarStatus()',
+    '    se status != ultimo:',
+    '        ultimo = status',
+    '        atualizar a tela',
+  ].join('\n'),
+}
+
+const EXEMPLO_R2: ApoioBloco = {
+  titulo: 'Rodada 2 — avisar todo mundo',
+  nota: 'O laço não olha quem pediu aquele aviso. Quem não tem pedido também recebe.',
+  codigo: ['para cada cliente em todosOsClientes:', '    cliente.avisar("seu pedido saiu")'].join('\n'),
+}
+
+const EXEMPLO_R3: ApoioBloco = {
+  titulo: 'Rodada 3 — assinar e ser chamado',
+  nota: 'Quem se importa entra na lista uma vez. Quando o estado muda, só essa lista é chamada. É o mesmo mecanismo de botao.addEventListener("click", atualizar): você registra o interesse, e o botão te chama. Você não fica num laço perguntando "já clicaram?".',
+  codigo: [
+    'pedido.subscribe(telaDoCliente)',
+    'pedido.subscribe(email)',
+    '',
+    '# quando o status muda:',
+    'para cada assinante em pedido.assinantes:',
+    '    assinante.update(pedido)',
+  ].join('\n'),
+}
+
+/** Cola do professor: exemplos para falar, só no painel. Não vai para o telão. */
+export const APOIO_PROFESSOR: Partial<Record<string, ApoioBloco[]>> = {
+  r1_resultado: [EXEMPLO_R1],
+  r2_resultado: [EXEMPLO_R2],
+  r3_resultado: [EXEMPLO_R3],
+  diagnostico: [EXEMPLO_R1, EXEMPLO_R2, EXEMPLO_R3],
+  e1_resultado: [
+    {
+      titulo: 'O canal, em código',
+      nota: 'O canal é a publicadora. Clicar em Inscrever-se é o subscribe. Publicar o vídeo é o evento, e o update chega no celular de quem se inscreveu.',
+      codigo: [
+        'canal.subscribe(inscrito)',
+        '',
+        '# quando um vídeo novo entra:',
+        'canal.notify()  # inscrito.update(video)',
+      ].join('\n'),
+    },
+  ],
+  e2_resultado: [
+    {
+      titulo: 'As três formas, ligadas à rodada 3',
+      nota: 'Espaço: a loja avisou "quem assinou o Nébula", sem saber quem eram nem quantos eram. Sincronização: a carta chegou em casa; ninguém ficou indo à loja conferir. Tempo não foi garantido: o aviso não ficou guardado para quem estava desconectado. Desempenho e segurança não aparecem no artigo.',
+    },
+  ],
+  e3: [
+    {
+      titulo: 'Ligar às rodadas',
+      nota: 'A proposta A é a rodada 1: o cliente fica num laço perguntando o status. A proposta B é a rodada 3: o cliente assina, e o pedido chama update quando o status muda. Novos assinantes entram sem alterar a classe Pedido.',
+    },
+  ],
+}
 
 export const FALAS: Record<string, string> = {
   abertura:
@@ -467,9 +553,9 @@ export const FALAS: Record<string, string> = {
   e1: 'Subimos para Aplicar. Cenário novo: um canal de vídeos que notifica seus inscritos quando publica vídeo novo. Em 60 segundos, identifiquem no celular quem é a publicadora, quem são os assinantes, qual é o evento e o que corresponde ao subscribe.',
   e1_resultado:
     'Vejam as barras por papel: o canal é a publicadora, os inscritos são os assinantes, o vídeo publicado é o evento e clicar em Inscrever-se é o subscribe.',
-  e2: 'Entramos em Analisar, com pesquisa em artigo publicado em periódico com JCR: Eugster e colegas, ACM Computing Surveys 2003. No celular e no telão está a seção 2 do artigo na íntegra (p. 2–4), no original em inglês, com um botão para traduzir — leiam e respondam. O PDF completo continua disponível se quiserem. Vocês têm 2 minutos para marcar as três formas de desacoplamento do artigo e quais delas a assinatura da rodada 3 garantiu no nosso jogo.',
+  e2: 'Entramos em Analisar, com pesquisa em artigo publicado em periódico com JCR: Eugster e colegas, ACM Computing Surveys 2003. No celular e no telão está a seção 2 do artigo na íntegra (p. 2–4), no original em inglês, com um botão para traduzir — leiam e respondam. O PDF completo continua disponível se quiserem. Vocês têm 2 minutos: segundo as definições do artigo, quais formas de desacoplamento a assinatura da rodada 3 garantiu?',
   e2_resultado:
-    'O artigo define espaço, tempo e sincronização. Na rodada 3 garantimos espaço (a loja não conhece quem assinou) e sincronização (ninguém ficou consultando bloqueado), mas NÃO tempo: quem não estava conectado como assinante no instante da chegada perdeu o aviso.',
+    'Olhem a lista na tela. Espaço e sincronização foram garantidos na rodada 3. Tempo não: quem entrou ou assinou depois perdeu o aviso, porque ele não ficou guardado. Desempenho e segurança não são formas de desacoplamento no artigo.',
   e3: 'Chegamos a Avaliar. Queremos avisar o cliente quando o pedido sair para entrega. Proposta A usa laço consultando o status; Proposta B usa Observer. Em 60 segundos, escolham uma e justifiquem.',
   e3_resultado:
     'Proposta B vence: elimina consultas inúteis, segue o princípio aberto/fechado (novos assinantes sem mudar a publicadora Pedido) e cria relações em tempo de execução. O contra clássico do Observer: assinantes são notificados em ordem aleatória.',

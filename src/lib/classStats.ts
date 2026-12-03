@@ -131,35 +131,23 @@ export function summarizeE2(subs: readonly Pick<Submission, 'step' | 'payload'>[
   const answers = subs.filter((s) => s.step === 'e2')
   const parsed = answers.map((s) => station2(s.payload))
   const total = parsed.length
-  const gDim = new Set<string>(ESTACAO2.gabarito.dimensoes)
-  const gR3 = new Set<string>(ESTACAO2.gabarito.rodada3)
+  const gabarito = new Set<string>(ESTACAO2.gabarito)
   const allCorrect = answers.filter((s) => correctE2(s.payload)).length
-  const dimensoes = ESTACAO2.opcoes.map((o) => {
-    const count = parsed.filter((a) => a.dimensoes.includes(o.id)).length
-    return {
-      id: o.id,
-      nome: o.nome,
-      count,
-      ratio: total === 0 ? 0 : count / total,
-      correct: gDim.has(o.id),
-    }
-  })
-  const rodada3 = ESTACAO2.opcoes.map((o) => {
+  const opcoes = ESTACAO2.opcoes.map((o) => {
     const count = parsed.filter((a) => a.rodada3.includes(o.id)).length
     return {
       id: o.id,
       nome: o.nome,
       count,
       ratio: total === 0 ? 0 : count / total,
-      correct: gR3.has(o.id),
+      correct: gabarito.has(o.id),
     }
   })
   return {
     total,
     allCorrect,
     allCorrectRatio: total === 0 ? 0 : allCorrect / total,
-    dimensoes,
-    rodada3,
+    opcoes,
   }
 }
 

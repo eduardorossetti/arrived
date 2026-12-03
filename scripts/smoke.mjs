@@ -472,7 +472,7 @@ const valid = {
   palpite: { texto: 'Aprender o padrão Observer.' },
   e1: { publicadora: 'canal', assinante: 'inscritos', evento: 'video_publicado', subscribe: 'botao_inscrever' },
   e2: {
-    dimensoes: ['espaco', 'tempo', 'sincronizacao'],
+    dimensoes: [],
     rodada3: ['espaco', 'sincronizacao'],
     justificativa: 'Sem tempo porque quem não estava conectado não recebeu.',
   },
@@ -539,7 +539,11 @@ check(
 )
 await enterPhase('e2', { timer_seconds: 0, timer_started_at: new Date().toISOString(), timer_paused_at: null })
 check(
-  !(await upsert('e2', { dimensoes: ['espaco'], rodada3: [], justificativa: '' })).error,
+  !(await upsert('e2', { dimensoes: [], rodada3: ['espaco'], justificativa: '' })).error,
+  'aceita e2 com dimensoes vazia, rodada3 marcada e justificativa vazia (pergunta única)',
+)
+check(
+  !(await upsert('e2', { dimensoes: ['espaco'], rodada3: [], justificativa: '' }, students[1])).error,
   'aceita e2 parcial sem texto no auto-envio após timer esgotado',
 )
 await enterPhase('e3', { timer_seconds: 0, timer_started_at: new Date().toISOString(), timer_paused_at: null })

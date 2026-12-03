@@ -456,6 +456,40 @@ small {
 .teacher-note b {
   color: var(--yellow);
 }
+.teacher-crib {
+  max-width: 78ch;
+  margin: 0.15rem 0 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--deep) 55%, transparent);
+}
+.teacher-crib-kicker {
+  margin: 0 0 0.45rem;
+  color: var(--yellow);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.teacher-crib-item + .teacher-crib-item {
+  margin-top: 0.75rem;
+}
+.teacher-crib h3 {
+  margin: 0 0 0.2rem;
+  font-size: 0.95rem;
+}
+.teacher-crib p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.teacher-crib-code {
+  margin: 0.4rem 0 0;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
 .student-stage {
   padding: 0.85rem;
   max-width: 980px;
@@ -1120,18 +1154,7 @@ small {
 }
 .article-excerpt-traducao {
   margin: 0;
-  font-size: 0.92em;
-  line-height: 1.35;
   font-weight: 400;
-  overflow-wrap: anywhere;
-}
-.article-excerpt-original {
-  margin: 0.2rem 0 0;
-  font-style: italic;
-  font-size: 0.74em;
-  line-height: 1.3;
-  color: var(--muted);
-  opacity: 0.82;
   overflow-wrap: anywhere;
 }
 .article-excerpt-compact {
@@ -1144,14 +1167,6 @@ small {
 .article-excerpt-compact .article-excerpt-local {
   font-size: 0.7em;
   margin-bottom: 0.25rem;
-}
-.article-excerpt-compact .article-excerpt-original {
-  font-size: 0.66em;
-  line-height: 1.25;
-}
-.article-excerpt-compact .article-excerpt-traducao {
-  font-size: 0.78em;
-  line-height: 1.3;
 }
 .article-excerpt-item-compact {
   margin-bottom: 0;
@@ -1185,7 +1200,8 @@ small {
   min-height: 2.6rem;
 }
 .e2-prompt-host {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.35rem;
   min-width: 0;
   min-height: 0;
@@ -1281,6 +1297,8 @@ small {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
 }
 .host-telao.host-fit .e2-prompt-host {
   flex: 1;
@@ -1297,6 +1315,9 @@ small {
 }
 .host-telao.host-fit .e2-prompt-host .paper-card-compact {
   flex-shrink: 0;
+  margin-bottom: 0.3rem;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
 }
 .host-telao.host-fit .article-excerpt-compact {
   flex: 1;
@@ -1304,9 +1325,26 @@ small {
   max-height: none;
   margin-bottom: 0;
   overflow: hidden;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+.host-telao.host-fit .article-excerpt-head {
+  flex-shrink: 0;
+}
+.host-telao.host-fit .e2-prompt-host .article-excerpt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  padding-right: 0.4rem;
 }
 .host-telao.host-fit .e2-host-questions {
   gap: 0.45rem;
+  grid-template-columns: 1fr;
+}
+.host-telao.host-fit .e2-host-questions .concept h3 {
+  font-size: clamp(0.88rem, 1.7vh, 1.05rem);
+  line-height: 1.3;
 }
 .paper-primary-link {
   margin: 0.4rem 0 0.5rem;
@@ -1848,16 +1886,20 @@ small {
   padding: clamp(0.45rem, 1.1vh, 0.8rem) 1rem;
   margin: 0 0 clamp(0.5rem, 1.3vh, 0.9rem);
 }
-.host-telao.host-fit .e2-bars-split {
-  margin-bottom: clamp(0.5rem, 1.3vh, 0.9rem);
+.host-telao.host-fit .e2-result-sheet {
+  overflow: hidden;
 }
-.host-telao.host-fit .e2-group-card {
-  justify-content: space-between;
+.host-telao.host-fit .e2-single-chart {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: clamp(0.5rem, 1.3vh, 0.9rem);
+  justify-content: space-evenly;
   padding: clamp(0.55rem, 1.3vh, 0.95rem) clamp(0.8rem, 1.4vw, 1.15rem);
 }
 .host-telao.host-fit .e2-group-card h3 {
-  font-size: clamp(0.92rem, 2vh, 1.24rem);
+  font-size: clamp(0.88rem, 1.85vh, 1.18rem);
   margin-bottom: clamp(0.25rem, 0.7vh, 0.55rem);
+  line-height: 1.25;
 }
 .host-telao.host-fit .e2-result-sheet .bar-row {
   margin: clamp(0.18rem, 0.5vh, 0.42rem) 0;
@@ -1867,10 +1909,12 @@ small {
   height: clamp(11px, 1.65vh, 17px);
 }
 .host-telao.host-fit .e2-answers-card {
-  flex: 1;
+  flex: 0 1 auto;
+  max-height: 28%;
   min-height: 0;
   justify-content: flex-start;
   padding: clamp(0.55rem, 1.3vh, 0.95rem) clamp(0.85rem, 1.4vw, 1.15rem);
+  overflow: hidden;
 }
 .host-telao.host-fit .e2-answers-card h3 {
   font-size: clamp(0.9rem, 1.95vh, 1.18rem);
@@ -1881,6 +1925,7 @@ small {
   min-height: 0;
   max-height: none;
   margin-top: 0.2rem;
+  overflow-y: auto;
   font-size: clamp(0.84rem, 1.85vh, 1.08rem);
 }
 
@@ -5704,23 +5749,38 @@ small {
   margin: 0 0 0.4rem;
   font-size: 0.85rem;
 }
-.student-result-grid-e1 .student-station-grid,
-.student-result-grid-e2 .student-station-grid {
+.student-result-grid-e1 .student-station-grid {
   gap: 0.5rem;
 }
-.student-result-grid-e1 .student-station-grid .stat-card,
-.student-result-grid-e2 .student-station-grid .stat-card {
+.student-result-grid-e1 .student-station-grid .stat-card {
   padding: 0.5rem 0.65rem;
 }
-.student-result-grid-e1 .student-station-grid h3,
-.student-result-grid-e2 .student-station-grid h3 {
+.student-result-grid-e1 .student-station-grid h3 {
   margin: 0 0 0.3rem;
   font-size: 0.9rem;
 }
-.student-result-grid-e1 .student-station-grid .bar-row,
-.student-result-grid-e2 .student-station-grid .bar-row {
+.student-result-grid-e1 .student-station-grid .bar-row {
   font-size: 0.8em;
   gap: 0.35rem;
+}
+.student-result-grid-e2 .e2-single-chart {
+  padding: 0.5rem 0.65rem;
+}
+.student-result-grid-e2 .e2-single-chart h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+}
+.student-result-grid-e2 .e2-single-chart .bar-row {
+  font-size: 0.8em;
+  gap: 0.35rem;
+}
+.student-result-grid-e2 .e2-mistake-notes {
+  margin: 0.35rem 0;
+}
+.student-result-grid-e2 .e2-mistake-notes li {
+  padding: 0.28rem 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
 }
 .student-result-grid-e2 .student-subpanel,
 .student-result-grid-e3 .student-subpanel {
@@ -5997,7 +6057,7 @@ small {
     font-size: 0.86rem;
   }
   .student-result-grid-e1 .student-station-grid .bar-row,
-  .student-result-grid-e2 .student-station-grid .bar-row {
+  .student-result-grid-e2 .e2-single-chart .bar-row {
     grid-template-columns: minmax(72px, 1.1fr) minmax(52px, 1.4fr) auto;
     gap: 0.35rem;
     font-size: 0.78em;
@@ -6019,34 +6079,9 @@ small {
     margin-bottom: 0.4rem;
     flex-shrink: 0;
   }
-  .e2-student-sheet .paper-card-compact {
-    padding: 0.5rem 0.8rem;
-  }
   .e2-student-enunciado {
     margin: 0.4rem 0;
   }
-}
-.host-telao.host-fit .e2-prompt-host .paper-card-compact {
-  padding-top: 0.4rem;
-  padding-bottom: 0.4rem;
-}
-.host-telao .e2-prompt-host .paper-card-compact {
-  margin-bottom: 0.3rem;
-}
-.host-telao .e2-prompt-host .article-excerpt-compact {
-  padding-top: 0.35rem;
-  padding-bottom: 0.35rem;
-}
-.host-telao .sheet:has(.e2-prompt-host) {
-  padding-top: 0.75rem;
-  padding-bottom: 0.75rem;
-}
-/* Telão: seção 2 na íntegra rola dentro do painel, sem rolar a página */
-.host-telao .e2-prompt-host .article-excerpt-list {
-  max-height: calc(100dvh - 500px);
-  min-height: 120px;
-  overflow-y: auto;
-  padding-right: 0.4rem;
 }
 .article-excerpt-head {
   display: flex;
@@ -6061,12 +6096,6 @@ small {
 }
 .article-excerpt-text {
   margin: 0;
-}
-/* Telão: o corpo da seção rola dentro do painel, a página não */
-.host-telao .e2-prompt-host .article-excerpt-body {
-  max-height: max(120px, calc(60dvh - 290px));
-  overflow-y: auto;
-  padding-right: 0.4rem;
 }
 /* Tradução com o mesmo tamanho do texto original (aluno e telão) */
 .article-excerpt .article-excerpt-item .article-excerpt-traducao,
@@ -6185,4 +6214,36 @@ small {
   .feira-student .feira-inbox-list {
     max-height: none;
   }
+}
+/* Estação 2: explicação estruturada (aluno e telão) */
+.e2-explicacao-intro {
+  margin: 0.2rem 0 0.4rem;
+  font-weight: 600;
+}
+.e2-explicacao-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.e2-explicacao-list li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+.e2-exp-mark {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+.e2-exp-ok .e2-exp-mark {
+  color: var(--ok, #4ade80);
+}
+.e2-exp-no .e2-exp-mark {
+  color: var(--bad, #f87171);
+}
+.e2-explicacao-nota {
+  margin: 0.4rem 0 0;
+  opacity: 0.85;
 }

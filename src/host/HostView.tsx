@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { AnswersList, R1OutcomeItems, R1vsR2Table, WordCloud } from '../components/ClassPanels'
 import {
   AberturaLoja,
+  E2Explicacao,
   ObjetivoRevelado,
   PlatformReveal,
   RgCredit,
@@ -40,7 +41,19 @@ import {
   summarizeVotes,
 } from '../lib/classStats'
 import { countWords } from '../lib/cloud'
-import { AULA, ENCOMENDA, ESTACAO1, ESTACAO2, ESTACAO3, FALAS, PALAVRA, PALPITE, RODADAS, VOTO } from '../lib/content'
+import {
+  APOIO_PROFESSOR,
+  AULA,
+  ENCOMENDA,
+  ESTACAO1,
+  ESTACAO2,
+  ESTACAO3,
+  FALAS,
+  PALAVRA,
+  PALPITE,
+  RODADAS,
+  VOTO,
+} from '../lib/content'
 import { generateObserverSkeleton } from '../lib/encomenda'
 import { publishersFromOrders } from '../lib/feira'
 import {
@@ -200,6 +213,7 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
       room.phase === 'r3' ||
       room.phase === 'diagnostico' ||
       room.phase === 'objetivo' ||
+      room.phase === 'e2' ||
       room.phase === 'e3' ||
       room.phase === 'podio' ||
       (room.phase === 'mural' && Boolean(room.data.mural?.revealPlatform))
@@ -240,6 +254,18 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
         <p className="teacher-note">
           <b>Diga:</b> {FALAS[room.phase]}
         </p>
+        {APOIO_PROFESSOR[room.phase] && (
+          <div className="teacher-crib">
+            <p className="teacher-crib-kicker">Para explicar</p>
+            {APOIO_PROFESSOR[room.phase]?.map((bloco) => (
+              <div key={bloco.titulo} className="teacher-crib-item">
+                <h3>{bloco.titulo}</h3>
+                <p>{bloco.nota}</p>
+                {bloco.codigo && <pre className="code teacher-crib-code">{bloco.codigo}</pre>}
+              </div>
+            ))}
+          </div>
+        )}
         {sent !== null && (
           <p>
             <b>{sent}</b> de {players.length} enviaram
@@ -856,25 +882,19 @@ function StationResults({ ctx }: { ctx: Ctx }) {
     const justifications = extractTextAnswers(subs, 'e2', names, 'justificativa')
     return (
       <Sheet title={ESTACAO2.titulo} className="e2-result-sheet result-sheet">
-        <p className="answer-key">{ESTACAO2.explicacao}</p>
-        <div className="split e2-bars-split">
-          <div className="stat-card e2-group-card">
-            <h3>1. Formas de desacoplamento no artigo</h3>
-            {s.dimensoes.map((o) => (
-              <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
-            ))}
-          </div>
-          <div className="stat-card e2-group-card">
-            <h3>2. Garantidas na rodada 3</h3>
-            {s.rodada3.map((o) => (
-              <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
-            ))}
-          </div>
+        <E2Explicacao />
+        <div className="stat-card e2-group-card e2-single-chart">
+          <h3>{ESTACAO2.pergunta}</h3>
+          {s.opcoes.map((o) => (
+            <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
+          ))}
         </div>
-        <div className="stat-card e2-answers-card">
-          <h3>Justificativas da turma</h3>
-          <AnswersList items={justifications} />
-        </div>
+        {justifications.length > 0 && (
+          <div className="stat-card e2-answers-card">
+            <h3>Justificativas da turma</h3>
+            <AnswersList items={justifications} />
+          </div>
+        )}
       </Sheet>
     )
   }

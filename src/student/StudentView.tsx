@@ -13,6 +13,7 @@ import {
 import {
   AberturaLoja,
   ArticleExcerpt,
+  E2Explicacao,
   ObjetivoRevelado,
   PaperCard,
   PlatformReveal,
@@ -66,7 +67,7 @@ import {
   VOTO,
 } from '../lib/content'
 import { generateObserverSkeleton, validateOrder } from '../lib/encomenda'
-import { getVoteFeedback, reviewGuess, reviewObserverModel } from '../lib/feedback'
+import { e2MistakeNotes, getVoteFeedback, reviewGuess, reviewObserverModel } from '../lib/feedback'
 import { countSubscriberTotals, type FeiraEvent, feiraStatsForStudent, filterInboxEvents } from '../lib/feira'
 import {
   buildR1Schedule,
@@ -1453,9 +1454,13 @@ function Station2Form({ ctx }: { ctx: Ctx }) {
     (raw) => station2(raw),
   )
   const { busy, err, send } = useSender(submit)
-  const hasAny = ans.dimensoes.length > 0 || ans.rodada3.length > 0
-  const readyManual = ans.dimensoes.length > 0 && ans.rodada3.length > 0 && !!ans.justificativa.trim()
-  useAutoSend(locked && !mine.e2 && hasAny, room.timer_started_at, () => send('e2', ans))
+  const payload: Station2Answer = {
+    dimensoes: [],
+    rodada3: ans.rodada3,
+    justificativa: ans.justificativa,
+  }
+  const hasAny = payload.rodada3.length > 0
+  useAutoSend(locked && !mine.e2 && hasAny, room.timer_started_at, () => send('e2', payload))
 
   return (
     <Sheet title={ESTACAO2.titulo} className="e2-student-sheet">
@@ -1465,46 +1470,31 @@ function Station2Form({ ctx }: { ctx: Ctx }) {
         <ArticleExcerpt />
         <div className="e2-student-questions">
           <fieldset disabled={locked}>
-            <legend>{ESTACAO2.perguntaDimensoes}</legend>
-            <div className="options">
-              {ESTACAO2.opcoes.map((o) => (
-                <label className="opt" key={o.id}>
-                  <input
-                    type="checkbox"
-                    checked={ans.dimensoes.includes(o.id)}
-                    onChange={() => setAns({ ...ans, dimensoes: toggleOption(ans.dimensoes, o.id) })}
-                  />
-                  {o.nome}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset disabled={locked}>
-            <legend>{ESTACAO2.perguntaRodada3}</legend>
+            <legend>{ESTACAO2.pergunta}</legend>
             <div className="options">
               {ESTACAO2.opcoes.map((o) => (
                 <label className="opt" key={o.id}>
                   <input
                     type="checkbox"
                     checked={ans.rodada3.includes(o.id)}
-                    onChange={() => setAns({ ...ans, rodada3: toggleOption(ans.rodada3, o.id) })}
+                    onChange={() => setAns({ ...ans, dimensoes: [], rodada3: toggleOption(ans.rodada3, o.id) })}
                   />
                   {o.nome}
                 </label>
               ))}
             </div>
           </fieldset>
-          <label htmlFor="e2-just">Justificativa curta (até 280 caracteres)</label>
+          <label htmlFor="e2-just">Justificativa (opcional, até 280 caracteres)</label>
           <textarea
             id="e2-just"
             rows={2}
             maxLength={280}
             disabled={locked}
             value={ans.justificativa}
-            onChange={(e) => setAns({ ...ans, justificativa: e.target.value })}
-            placeholder="Explique por que alguma dimensão foi ou não garantida na rodada 3."
+            onChange={(e) => setAns({ ...ans, dimensoes: [], justificativa: e.target.value })}
+            placeholder="Opcional: por que alguma forma foi ou não garantida na rodada 3."
           />
-          <SendButton sent={!!mine.e2} busy={busy} disabled={locked || !readyManual} onClick={() => send('e2', ans)} />
+          <SendButton sent={!!mine.e2} busy={busy} disabled={locked || !hasAny} onClick={() => send('e2', payload)} />
           <Status locked={locked} error={err} />
         </div>
       </div>
@@ -1618,6 +1608,8 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
     const g = gradeE2(sub?.payload)
     const pts = sub ? scoreE2Points(sub.payload) : 0
     const accumulated = scoreStudentLesson(myRows, 'e2').total
+    const just = payloadString(sub?.payload, 'justificativa')
+    const mistakeNotes = sub ? e2MistakeNotes(sub.payload) : []
     return (
       <div className="student-result-grid student-result-grid-e2">
         <Sheet title={ESTACAO2.titulo} className="student-result-mine">
@@ -1628,16 +1620,23 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
             </span>
           </div>
           <p className="answer-key">
-            {!sub
-              ? 'Sem envio registrado.'
-              : g.ok
-                ? '✔ Gabarito completo!'
-                : `${g.dimensoesOk ? '✔' : '✘'} Dimensões do artigo · ${g.rodada3Ok ? '✔' : '✘'} Rodada 3`}
+            {!sub ? 'Sem envio registrado.' : g.ok ? '✔ Formas da rodada 3' : '✘ Formas da rodada 3'}
           </p>
-          <p>{ESTACAO2.explicacao}</p>
-          <p>
-            <b>Sua justificativa:</b> {payloadString(sub?.payload, 'justificativa') || 'Não registrada.'}
-          </p>
+          <E2Explicacao />
+          {mistakeNotes.length > 0 && (
+            <ul className="feedback-list e2-mistake-notes">
+              {mistakeNotes.map((note) => (
+                <li key={note}>
+                  <span className="feedback-why">{note}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {just.trim() ? (
+            <p>
+              <b>Sua justificativa:</b> {just}
+            </p>
+          ) : null}
         </Sheet>
         <StudentStationClassSummary phase="e2_resultado" subs={subs} names={names} />
       </div>
