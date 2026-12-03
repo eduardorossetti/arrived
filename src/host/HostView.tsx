@@ -43,6 +43,7 @@ import {
 import { countWords } from '../lib/cloud'
 import {
   APOIO_PROFESSOR,
+  type ApoioBloco,
   AULA,
   ENCOMENDA,
   ESTACAO1,
@@ -103,6 +104,35 @@ type Ctx = {
   synced: boolean
   paused: boolean
   waiting: boolean
+}
+
+function TeacherCrib({ blocos }: { blocos: ApoioBloco[] }) {
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    setI(0)
+  }, [blocos])
+  const atual = blocos[Math.min(i, blocos.length - 1)]
+  if (!atual) return null
+  const varios = blocos.length > 1
+  return (
+    <div className="teacher-crib">
+      <p className="teacher-crib-kicker">Para explicar</p>
+      {varios && (
+        <div className="teacher-crib-tabs" role="tablist" aria-label="Exemplos para explicar">
+          {blocos.map((bloco, n) => (
+            <button key={bloco.titulo} type="button" role="tab" aria-selected={n === i} onClick={() => setI(n)}>
+              {bloco.titulo.split(' — ')[0]}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="teacher-crib-item" role={varios ? 'tabpanel' : undefined}>
+        <h3>{atual.titulo}</h3>
+        <p>{atual.nota}</p>
+        {atual.codigo && <pre className="code teacher-crib-code">{atual.codigo}</pre>}
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -242,6 +272,7 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
   const sent = phase.step ? subs.filter((s) => s.step === phase.step).length : null
   const revealOn = Boolean(room.data.mural?.revealPlatform)
   const diagFrame: 0 | 1 = room.data.diagnosticoQuadro === 1 ? 1 : 0
+  const apoio = APOIO_PROFESSOR[room.phase]
   return (
     <div className="host control-panel">
       {top}
@@ -254,18 +285,7 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
         <p className="teacher-note">
           <b>Diga:</b> {FALAS[room.phase]}
         </p>
-        {APOIO_PROFESSOR[room.phase] && (
-          <div className="teacher-crib">
-            <p className="teacher-crib-kicker">Para explicar</p>
-            {APOIO_PROFESSOR[room.phase]?.map((bloco) => (
-              <div key={bloco.titulo} className="teacher-crib-item">
-                <h3>{bloco.titulo}</h3>
-                <p>{bloco.nota}</p>
-                {bloco.codigo && <pre className="code teacher-crib-code">{bloco.codigo}</pre>}
-              </div>
-            ))}
-          </div>
-        )}
+        {apoio && <TeacherCrib blocos={apoio} />}
         {sent !== null && (
           <p>
             <b>{sent}</b> de {players.length} enviaram
