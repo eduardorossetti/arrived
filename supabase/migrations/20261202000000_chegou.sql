@@ -609,6 +609,9 @@ begin
 
   new.evento := v_evento;
 
+  -- Serializa disparos do mesmo aluno na sala para o limite (1 a cada 3 s, máx. 15) não ser burlado em paralelo.
+  perform pg_advisory_xact_lock(hashtext(new.room_code || ':' || new.publisher_id::text));
+
   select max(e.created_at), count(*)::integer
     into v_last, v_count
   from public.feira_events e
