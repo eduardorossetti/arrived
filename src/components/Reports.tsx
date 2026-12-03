@@ -1,6 +1,6 @@
 import { AULA, ESTACAO1, RELATORIO, VOTO } from '../lib/content'
 import { generateObserverSkeleton } from '../lib/encomenda'
-import { formatAvg, formatDelay, pct, SCORE_RULE_SUMMARY, TARGET_PRODUCT_ID } from '../lib/game'
+import { formatAvg, formatDelay, pct, TARGET_PRODUCT_ID } from '../lib/game'
 import { classReport, formatLessonBreakdown, type ReportRow, studentReport } from '../lib/report'
 import { References } from './docs'
 import { Bar, BloomRail, Code, Sheet } from './ui'
@@ -8,7 +8,15 @@ import { Bar, BloomRail, Code, Sheet } from './ui'
 const score = (v: number | null) => (v === null ? 'Sem envio' : pct(v))
 const verdict = (v: boolean | null) => (v === null ? 'Sem envio' : v ? '✔ Correto' : '✘ Rever')
 
-export function StudentReport({ name, rows }: { name: string; rows: ReportRow[] }) {
+export function StudentReport({
+  name,
+  rows,
+  feira,
+}: {
+  name: string
+  rows: ReportRow[]
+  feira?: { assinou: number; disparou: number; recebeu: number } | null
+}) {
   const r = studentReport(rows)
   return (
     <section className="student-report sheet">
@@ -23,7 +31,7 @@ export function StudentReport({ name, rows }: { name: string; rows: ReportRow[] 
             <li>
               <b>Rodada 1 — Ir à loja:</b>{' '}
               {r.r1
-                ? `${r.r1.visitas} visitas em vão · ${r.r1.atraso_ms !== null ? `atraso ${formatDelay(r.r1.atraso_ms)}` : 'não comprou'} · ${r.gameScore.r1} pts`
+                ? `${r.r1.visitas} visitas em vão · ${r.r1.atraso_ms !== null ? `atraso ${formatDelay(r.r1.atraso_ms)}` : r.r1.esgotado ? 'esgotado (chegou tarde)' : 'não comprou'} · ${r.gameScore.r1} pts`
                 : 'Sem envio'}
             </li>
             <li>
@@ -65,6 +73,12 @@ export function StudentReport({ name, rows }: { name: string; rows: ReportRow[] 
             <li>
               <b>Encomenda (Criar):</b> {r.order ? `Publicado no mural · ${r.lessonScore.encomenda} pts` : 'Sem envio'}
             </li>
+            {feira && (
+              <li>
+                <b>Feira de Observers:</b> Assinou {feira.assinou} Observers · Disparou {feira.disparou} · Recebeu{' '}
+                {feira.recebeu}
+              </li>
+            )}
           </ul>
         </div>
       </div>
@@ -121,8 +135,8 @@ export function ClassReport({ rows, names }: { rows: ReportRow[]; names?: Readon
           <h3>Rodada 1 — Ir à loja</h3>
           <p className="mid-number">{formatAvg(r.r1.mediaVisitas)} visitas/aluno</p>
           <p className="hint">
-            Atraso médio: {formatDelay(r.r1.mediaAtrasoMs)} · {r.r1.compraram}/{r.r1.total} compraram · Média:{' '}
-            {formatAvg(r.gameScores.r1Mean)} pts
+            Tempo médio até comprar: {formatDelay(r.r1.mediaAtrasoMs)} · {r.r1.compraram}/{r.r1.total} compraram ·
+            Média: {formatAvg(r.gameScores.r1Mean)} pts
           </p>
         </article>
         <article className="stat-card">
@@ -130,14 +144,14 @@ export function ClassReport({ rows, names }: { rows: ReportRow[]; names?: Readon
           <h3>Rodada 2 — A loja avisa todo mundo</h3>
           <p className="mid-number">{formatAvg(r.r2.mediaInuteis)} inúteis/aluno</p>
           <p className="hint">
-            Atraso médio: {formatDelay(r.r2.mediaAtrasoMs)} · {r.r2.compraramErrado} errado(s) · Média:{' '}
+            Tempo médio até comprar: {formatDelay(r.r2.mediaAtrasoMs)} · {r.r2.compraramErrado} errado(s) · Média:{' '}
             {formatAvg(r.gameScores.r2Mean)} pts
           </p>
         </article>
         <article className="stat-card stat-card-highlight">
           <small>Mecanismo de assinatura (Observer)</small>
           <h3>Rodada 3 — Assinatura</h3>
-          <p className="mid-number">{formatDelay(r.r3.mediaAtrasoMs)} atraso médio</p>
+          <p className="mid-number">{formatDelay(r.r3.mediaAtrasoMs)} até comprar (média)</p>
           <p className="hint">
             0 visitas · {r.r3.compraram}/{r.r3.total} compraram · Média: {formatAvg(r.gameScores.r3Mean)} pts
           </p>
@@ -165,7 +179,6 @@ export function ClassReport({ rows, names }: { rows: ReportRow[]; names?: Readon
               )
             })}
           </ol>
-          <p className="score-rule">{SCORE_RULE_SUMMARY}</p>
         </div>
       )}
 

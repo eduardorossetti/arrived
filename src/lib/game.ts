@@ -1,5 +1,6 @@
 // Motor determinístico do jogo "Chegou?" (PRNG, roteiro de chegadas, relógio e métricas).
 
+import { normalizeWord } from './cloud'
 import { round1, round2, round3 } from './payload'
 
 export type StoreProduct = {
@@ -24,11 +25,46 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   { id: 'estrela', nome: 'Controle Estrela', detalhe: 'Sem fio multiplataforma' },
   { id: 'cosmo', nome: 'Mochila Cosmo', detalhe: 'Para notebook até 16"' },
   { id: 'quasar', nome: 'Hub Quasar', detalhe: '7 portas USB-C e HDMI' },
+  { id: 'lumen', nome: 'Tablet Lumen', detalhe: 'Tela 11" leve' },
+  { id: 'orion', nome: 'Smartwatch Órion', detalhe: 'Monitor cardíaco' },
+  { id: 'nimbus', nome: 'SSD Nimbus', detalhe: '1 TB NVMe' },
+  { id: 'vega', nome: 'Microfone Vega', detalhe: 'USB condensador' },
+  { id: 'zenite', nome: 'Roteador Zênite', detalhe: 'Wi-Fi 6 dual-band' },
+  { id: 'astro', nome: 'Projetor Astro', detalhe: 'Full HD portátil' },
+  { id: 'polar', nome: 'Câmera Polar', detalhe: 'Instantânea colorida' },
+  { id: 'nova', nome: 'Teclado Nova', detalhe: 'Layout ABNT2 baixo' },
 ]
 
-export const R3_PRODUCT_IDS = ['nebula', 'prisma', 'orbita', 'aurora', 'estrela', 'halo'] as const
+/** Os 12 produtos originais da Rodada 2 — fixos para o roteiro de avisos não mudar com o catálogo ampliado. */
+export const R2_PRODUCT_IDS = [
+  'nebula',
+  'prisma',
+  'orbita',
+  'cometa',
+  'aurora',
+  'pulso',
+  'vertice',
+  'eco',
+  'halo',
+  'estrela',
+  'cosmo',
+  'quasar',
+] as const
+
+/** Produtos que chegam nas 6 casas do mapa da Rodada 3 (envelopes). */
+export const R3_ARRIVAL_PRODUCT_IDS = ['nebula', 'prisma', 'orbita', 'aurora', 'estrela', 'halo'] as const
+
+/** Catálogo completo da loja na Rodada 3 (assinatura). */
+export const R3_PRODUCT_IDS = STORE_PRODUCTS.map((p) => p.id)
 
 export const productById = (id: string) => STORE_PRODUCTS.find((p) => p.id === id)
+
+/** Filtra produtos por nome/detalhe (sem acento, sem diferenciar maiúsculas). */
+export function filterCatalogProducts(products: readonly StoreProduct[], query: string): StoreProduct[] {
+  const q = normalizeWord(query)
+  if (!q) return [...products]
+  return products.filter((p) => normalizeWord(p.nome).includes(q) || normalizeWord(p.detalhe).includes(q))
+}
 
 /** Hash FNV-1a de 32 bits para transformar (sala, fase, sal) numa semente inteira. */
 export function hashSeed(input: string): number {
@@ -74,6 +110,7 @@ export type Round1Schedule = {
   phase: 'r1'
   durationMs: number
   arrivalMs: number
+  soldOutMs: number
 }
 
 export type Round2Schedule = {
@@ -86,25 +123,34 @@ export type Round2Schedule = {
 export type Round3Schedule = {
   phase: 'r3'
   durationMs: number
+  /** Catálogo completo (~20) para a UI de assinatura, embaralhado pela semente. */
   catalog: StoreProduct[]
+  /** Os 6 produtos das casas do mapa (ordem embaralhada); independente do catálogo UI. */
+  houseCatalog: StoreProduct[]
   events: ArrivalEvent[]
   nebulaAtMs: number
 }
 
-export function buildR1Schedule(code: string, salt: string, durationSec = 40): Round1Schedule {
+export const R1_ARRIVAL_MIN_MS = 30000
+export const R1_ARRIVAL_MAX_MS = 39000
+export const R1_SOLD_OUT_MS = 40000
+
+export function buildR1Schedule(code: string, salt: string, durationSec = 60): Round1Schedule {
   const rng = seededRng(code, 'r1', salt)
   const durationMs = Math.max(5000, Math.round(durationSec * 1000))
-  const minMs = durationMs * 0.25
-  const maxMs = durationMs * 0.72
+  const soldOutMs = Math.min(durationMs, R1_SOLD_OUT_MS)
+  const maxMs = Math.min(R1_ARRIVAL_MAX_MS, Math.max(0, soldOutMs - 1000))
+  const minMs = Math.min(R1_ARRIVAL_MIN_MS, maxMs)
   const arrivalMs = Math.round((minMs + rng() * (maxMs - minMs)) / 100) * 100
-  return { phase: 'r1', durationMs, arrivalMs }
+  return { phase: 'r1', durationMs, arrivalMs, soldOutMs }
 }
 
 export function buildR2Schedule(code: string, salt: string, durationSec = 40): Round2Schedule {
   const rng = seededRng(code, 'r2', salt)
   const durationMs = Math.max(10000, Math.round(durationSec * 1000))
-  const target = STORE_PRODUCTS[0]
-  const distractors = shuffle(STORE_PRODUCTS.slice(1), rng)
+  const pool = R2_PRODUCT_IDS.map((id) => productById(id)!).filter(Boolean)
+  const target = pool[0]
+  const distractors = shuffle(pool.slice(1), rng)
   // Posição do Nébula entre o 5º e o 9º aviso (índices 4..8 de 12): vários inúteis antes e alguns depois.
   const nebulaIndex = 4 + Math.floor(rng() * 5)
   const ordered = [...distractors.slice(0, nebulaIndex), target, ...distractors.slice(nebulaIndex)]
@@ -126,8 +172,9 @@ export function buildR2Schedule(code: string, salt: string, durationSec = 40): R
 export function buildR3Schedule(code: string, salt: string, durationSec = 40): Round3Schedule {
   const rng = seededRng(code, 'r3', salt)
   const durationMs = Math.max(10000, Math.round(durationSec * 1000))
-  const pool = R3_PRODUCT_IDS.map((id) => productById(id)!).filter(Boolean)
-  const catalog = shuffle(pool, rng)
+  // Casas/chegadas: mesmos 6 produtos e mesma sequência de RNG de antes do catálogo ampliado.
+  const pool = R3_ARRIVAL_PRODUCT_IDS.map((id) => productById(id)!).filter(Boolean)
+  const houseCatalog = shuffle(pool, rng)
 
   const target = productById(TARGET_PRODUCT_ID)!
   const others = shuffle(
@@ -149,7 +196,9 @@ export function buildR3Schedule(code: string, salt: string, durationSec = 40): R
   })
 
   const nebulaAtMs = events[nebulaIndex].atMs
-  return { phase: 'r3', durationMs, catalog, events, nebulaAtMs }
+  // Catálogo da UI (~20): embaralha depois das chegadas para não alterar os tempos do mapa.
+  const catalog = shuffle(STORE_PRODUCTS, rng)
+  return { phase: 'r3', durationMs, catalog, houseCatalog, events, nebulaAtMs }
 }
 
 export type TimerState = {
@@ -190,11 +239,54 @@ export function roundSeedSalt(room: {
   return room.data?.seed || room.phase_started_at || room.timer_started_at || ''
 }
 
+type RoundTimingRoom = {
+  code: string
+  phase: string
+  timer_seconds: number | null
+  timer_started_at: string | null
+  timer_paused_at?: string | null
+  phase_started_at?: string
+  data?: {
+    seed?: string
+    chegadaAlvoMs?: Partial<Record<RoundStep, number>>
+    esgotaAlvoMs?: Partial<Record<RoundStep, number>>
+  }
+}
+
 /** Instante determinístico (ms desde o início do timer) em que o Console Nébula chega na rodada. */
-export function targetArrivalMs(code: string, round: RoundStep, salt: string, durationSec = 40): number {
-  if (round === 'r1') return buildR1Schedule(code, salt, durationSec).arrivalMs
-  if (round === 'r2') return buildR2Schedule(code, salt, durationSec).nebulaAtMs
-  return buildR3Schedule(code, salt, durationSec).nebulaAtMs
+export function targetArrivalMs(code: string, round: RoundStep, salt: string, durationSec?: number): number {
+  const sec = durationSec ?? (round === 'r1' ? 60 : 40)
+  if (round === 'r1') return buildR1Schedule(code, salt, sec).arrivalMs
+  if (round === 'r2') return buildR2Schedule(code, salt, sec).nebulaAtMs
+  return buildR3Schedule(code, salt, sec).nebulaAtMs
+}
+
+/** Instante determinístico (ms desde o início do timer) em que o Nébula esgota na R1 (null em R2/R3). */
+export function targetSoldOutMs(code: string, round: RoundStep, salt: string, durationSec = 60): number | null {
+  if (round !== 'r1') return null
+  return buildR1Schedule(code, salt, durationSec).soldOutMs
+}
+
+function adjustTargetMs(
+  room: RoundTimingRoom,
+  scheduleTargetMs: number,
+  prevTargetMs: number | undefined,
+  newSeconds: number,
+  nowMs: number,
+  baseDurationSec: number,
+): number {
+  const elapsedBefore = computeElapsedMs(room, nowMs, baseDurationSec)
+  if (elapsedBefore >= scheduleTargetMs || (typeof prevTargetMs === 'number' && prevTargetMs <= 0)) {
+    const started = room.timer_started_at ? Date.parse(room.timer_started_at) : Number.NaN
+    const refMs = room.timer_paused_at ? Date.parse(room.timer_paused_at) : nowMs
+    const rawElapsed = Number.isFinite(started) && Number.isFinite(refMs) ? Math.max(0, refMs - started) : 0
+    return Math.max(
+      -600000,
+      Math.round((typeof prevTargetMs === 'number' ? prevTargetMs : scheduleTargetMs) - rawElapsed),
+    )
+  }
+  if (newSeconds <= 0) return typeof prevTargetMs === 'number' ? prevTargetMs : scheduleTargetMs
+  return Math.min(600000, Math.round(scheduleTargetMs + newSeconds * 1000 - baseDurationSec * 1000))
 }
 
 /**
@@ -202,32 +294,34 @@ export function targetArrivalMs(code: string, round: RoundStep, salt: string, du
  * altera o timer sem trocar a semente (+15 s ou Encerrar tempo) durante r1/r2/r3.
  */
 export function adjustedTargetArrivalMs(
-  room: {
-    code: string
-    phase: string
-    timer_seconds: number | null
-    timer_started_at: string | null
-    timer_paused_at?: string | null
-    phase_started_at?: string
-    data?: { seed?: string; chegadaAlvoMs?: Partial<Record<RoundStep, number>> }
-  },
+  room: RoundTimingRoom,
   newSeconds: number,
   nowMs: number,
-  baseDurationSec = 40,
+  baseDurationSec?: number,
 ): number | null {
   if (room.phase !== 'r1' && room.phase !== 'r2' && room.phase !== 'r3') return null
+  const baseSec = baseDurationSec ?? (room.phase === 'r1' ? 60 : 40)
   const salt = roundSeedSalt(room)
-  const scheduleArrival = targetArrivalMs(room.code, room.phase, salt, baseDurationSec)
+  const scheduleArrival = targetArrivalMs(room.code, room.phase, salt, baseSec)
   const prevChegada = room.data?.chegadaAlvoMs?.[room.phase]
-  const elapsedBefore = computeElapsedMs(room, nowMs, baseDurationSec)
-  if (elapsedBefore >= scheduleArrival || (typeof prevChegada === 'number' && prevChegada <= 0)) {
-    const started = room.timer_started_at ? Date.parse(room.timer_started_at) : Number.NaN
-    const refMs = room.timer_paused_at ? Date.parse(room.timer_paused_at) : nowMs
-    const rawElapsed = Number.isFinite(started) && Number.isFinite(refMs) ? Math.max(0, refMs - started) : 0
-    return Math.max(-600000, Math.round((typeof prevChegada === 'number' ? prevChegada : scheduleArrival) - rawElapsed))
-  }
-  if (newSeconds <= 0) return typeof prevChegada === 'number' ? prevChegada : scheduleArrival
-  return Math.min(600000, Math.round(scheduleArrival + newSeconds * 1000 - baseDurationSec * 1000))
+  return adjustTargetMs(room, scheduleArrival, prevChegada, newSeconds, nowMs, baseSec)
+}
+
+/**
+ * Recalcula o deslocamento do instante de esgotado na R1 com a mesma lógica de `adjustedTargetArrivalMs`
+ * para manter a janela de compra alinhada em +15 s, pausa e encerramento.
+ */
+export function adjustedTargetSoldOutMs(
+  room: RoundTimingRoom,
+  newSeconds: number,
+  nowMs: number,
+  baseDurationSec = 60,
+): number | null {
+  if (room.phase !== 'r1') return null
+  const salt = roundSeedSalt(room)
+  const scheduleSoldOut = buildR1Schedule(room.code, salt, baseDurationSec).soldOutMs
+  const prevSoldOut = room.data?.esgotaAlvoMs?.r1
+  return adjustTargetMs(room, scheduleSoldOut, prevSoldOut, newSeconds, nowMs, baseDurationSec)
 }
 
 /* ---------- métricas das rodadas ---------- */
@@ -240,6 +334,7 @@ export function summarizeR1(entries: NamedEntry[]) {
   const parsed = entries.map((e) => ({ ...e, ...round1(e.payload) }))
   const visits = parsed.map((p) => p.visitas)
   const bought = parsed.filter((p): p is typeof p & { atraso_ms: number } => p.atraso_ms !== null)
+  const soldOut = parsed.filter((p) => p.atraso_ms === null && p.esgotado)
   const podium = [...bought]
     .sort((a, b) => a.atraso_ms - b.atraso_ms || a.visitas - b.visitas || a.name.localeCompare(b.name, 'pt-BR'))
     .slice(0, 3)
@@ -249,6 +344,7 @@ export function summarizeR1(entries: NamedEntry[]) {
     total: parsed.length,
     compraram: bought.length,
     naoCompraram: parsed.length - bought.length,
+    chegaramTarde: soldOut.length,
     mediaVisitas: mean(visits),
     maxVisitas: visits.length ? Math.max(...visits) : null,
     totalVisitas: visits.reduce((a, b) => a + b, 0),
@@ -316,9 +412,6 @@ export const pct = (ratio: number) => `${Math.round(ratio * 100)}%`
  * - Sem compra (ou assinatura de outro produto na R3): 0 pontos.
  * - Pontuação mínima por rodada: 0.
  */
-export const SCORE_RULE_SUMMARY =
-  'Regra: Jogo (compra +100, rapidez até +50, −5/visita R1 ou aviso inútil R2, erro −20, mín. 0/rodada) · E1 +25/papel (máx. 100) · E2 +50/+50 · E3 +100 (B) · Encomenda +50.'
-
 export type RoundStep = 'r1' | 'r2' | 'r3'
 
 const ROUND_ORDER: readonly RoundStep[] = ['r1', 'r2', 'r3']
@@ -440,13 +533,12 @@ export type R1Tradeoff =
       summary: string
     }
 
-const GENERIC_R1_TRADEOFF =
-  'Quem visita mais compra mais rápido, mas gasta mais viagens; quem visita menos economiza idas, mas atrasa a compra.'
+const GENERIC_R1_TRADEOFF = 'Quem visita muito gasta viagens; quem visita pouco pode encontrar o produto esgotado.'
 
 export function analyzeR1Tradeoff(entries: NamedEntry[]): R1Tradeoff {
-  const bought = entries
-    .map((e) => round1(e.payload))
-    .filter((p): p is { visitas: number; atraso_ms: number } => p.atraso_ms !== null)
+  const parsed = entries.map((e) => round1(e.payload))
+  const bought = parsed
+    .filter((p): p is ReturnType<typeof round1> & { atraso_ms: number } => p.atraso_ms !== null)
     .sort((a, b) => a.visitas - b.visitas)
 
   if (bought.length < 2 || bought[0].visitas === bought[bought.length - 1].visitas) {
@@ -475,10 +567,15 @@ export function analyzeR1Tradeoff(entries: NamedEntry[]): R1Tradeoff {
     mediaAtrasoMs: mean(low.map((b) => b.atraso_ms))!,
   }
   const maisVisitasMaisRapido = maisVisitas.mediaAtrasoMs < menosVisitas.mediaAtrasoMs
+  const soldOutCount = parsed.filter((p) => p.atraso_ms === null && p.esgotado).length
+  const soldOutNote =
+    soldOutCount > 0
+      ? ` (${soldOutCount} ${soldOutCount === 1 ? 'chegou tarde e encontrou esgotado' : 'chegaram tarde e encontraram esgotado'})`
+      : ''
 
   const summary = maisVisitasMaisRapido
-    ? `Quem visitou mais (${formatAvg(maisVisitas.mediaVisitas)} visitas em média) comprou mais rápido (${formatDelay(maisVisitas.mediaAtrasoMs)}), mas gastou mais viagens; quem visitou menos (${formatAvg(menosVisitas.mediaVisitas)} visitas) levou ${formatDelay(menosVisitas.mediaAtrasoMs)}.`
-    : `Quem visitou mais fez ${formatAvg(maisVisitas.mediaVisitas)} visitas (${formatDelay(maisVisitas.mediaAtrasoMs)} de atraso) contra ${formatAvg(menosVisitas.mediaVisitas)} visitas (${formatDelay(menosVisitas.mediaAtrasoMs)}) de quem foi menos — perguntar muito gasta, perguntar pouco arrisca atraso.`
+    ? `Quem visitou mais (${formatAvg(maisVisitas.mediaVisitas)} visitas em média) comprou mais rápido (${formatDelay(maisVisitas.mediaAtrasoMs)}), mas gastou mais viagens; quem visitou menos (${formatAvg(menosVisitas.mediaVisitas)} visitas) levou ${formatDelay(menosVisitas.mediaAtrasoMs)} e arriscou encontrar o produto esgotado${soldOutNote}.`
+    : `Quem visitou mais fez ${formatAvg(maisVisitas.mediaVisitas)} visitas (${formatDelay(maisVisitas.mediaAtrasoMs)} de atraso) contra ${formatAvg(menosVisitas.mediaVisitas)} visitas (${formatDelay(menosVisitas.mediaAtrasoMs)}) de quem foi menos — quem visita muito gasta viagens; quem visita pouco pode encontrar o produto esgotado${soldOutNote}.`
 
   return {
     hasData: true,

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import { ABERTURA, DIAGNOSTICO, ESTACAO1, ESTACAO2, ESTACAO3, OBJETIVO, REFERENCIAS, REVELACAO } from '../lib/content'
 import { DialogBox } from './retro/DialogBox'
 import { PixelSprite } from './retro/PixelSprite'
@@ -142,155 +144,99 @@ export function TeoriaObserver({
   onToggleFrame?: () => void
 }) {
   const gamma = DIAGNOSTICO.fonteExtra
+  const sheetClass =
+    mode === 'host'
+      ? 'theory-sheet theory-host-sheet result-sheet'
+      : 'theory-sheet theory-host-sheet theory-student-sheet result-sheet'
 
-  if (mode === 'host') {
-    return (
-      <Sheet className="theory-sheet theory-host-sheet result-sheet">
-        <div className="theory-head-bar">
-          <div>
-            <p className="kicker theory-kicker">
-              {frame === 0 ? 'Quadro 1/2 · Problema e analogia' : 'Quadro 2/2 · Solução — Padrão Observer'}
-            </p>
-            <h2 className="sheet-title">{DIAGNOSTICO.titulo}</h2>
-          </div>
-          {onToggleFrame && (
-            <button
-              type="button"
-              className={frame === 0 ? 'primary rg-frame-btn' : 'ghost rg-frame-btn'}
-              onClick={onToggleFrame}
-            >
-              {frame === 0 ? 'Próximo quadro →' : '← Quadro anterior'}
-            </button>
-          )}
+  return (
+    <Sheet className={sheetClass}>
+      <div className="theory-head-bar">
+        <div>
+          <p className="kicker theory-kicker">
+            {frame === 0 ? 'Quadro 1/2 · Problema e analogia' : 'Quadro 2/2 · Solução — Padrão Observer'}
+          </p>
+          <h2 className="sheet-title">{DIAGNOSTICO.titulo}</h2>
         </div>
+        {mode === 'host' && onToggleFrame && (
+          <button
+            type="button"
+            className={frame === 0 ? 'primary rg-frame-btn' : 'ghost rg-frame-btn'}
+            onClick={onToggleFrame}
+          >
+            {frame === 0 ? 'Próximo quadro →' : '← Quadro anterior'}
+          </button>
+        )}
+      </div>
 
-        {frame === 0 ? (
-          <div className="theory-frame-grid theory-frame-problem">
-            <div className="theory-problem-col">
-              <div className="theory-two-figs">
-                <RgFigure
-                  src="/img/refactoring-guru/problema-visitar-loja.png"
-                  alt="Ilustração do cliente indo e voltando várias vezes à loja enquanto a placa anuncia o produto para logo"
-                  caption="Rodada 1 — visitando a loja: viagens inúteis"
-                  className="rg-card-fill"
-                />
-                <RgFigure
-                  src="/img/refactoring-guru/problema-spam.png"
-                  alt="Ilustração da loja enviando e-mails para todas as casas; a maioria responde QUE?! e só um cliente comemora OBA!"
-                  caption="Rodada 2 — enviando spam: avisos para quem não quer"
-                  className="rg-card-fill"
-                />
-              </div>
-            </div>
-            <div className="theory-bridge-col">
-              <div className="theory-rounds-stack">
-                {DIAGNOSTICO.rodadas.map((c) => (
-                  <article key={c.rodada} className="concept theory-round-compact">
-                    <small>{c.rodada}</small>
-                    <h3>{c.nome}</h3>
-                    <p>{c.texto}</p>
-                  </article>
-                ))}
-              </div>
+      {frame === 0 ? (
+        <div className="theory-frame-grid theory-frame-problem">
+          <div className="theory-problem-col">
+            <div className="theory-two-figs">
               <RgFigure
-                src="/img/refactoring-guru/analogia-comic.png"
-                alt="Analogia de assinaturas de revistas e jornais: o cliente assina no notebook e o entregador entrega apenas na casa assinante"
-                caption="Assinaturas de revistas e jornais"
-                className="rg-card-analogy"
+                src="/img/refactoring-guru/problema-visitar-loja.png"
+                alt="Ilustração do cliente indo e voltando várias vezes à loja enquanto a placa anuncia o produto para logo"
+                caption="Rodada 1 — visitando a loja: viagens inúteis"
+                className="rg-card-fill"
+              />
+              <RgFigure
+                src="/img/refactoring-guru/problema-spam.png"
+                alt="Ilustração da loja enviando e-mails para todas as casas; a maioria responde QUE?! e só um cliente comemora OBA!"
+                caption="Rodada 2 — enviando spam: avisos para quem não quer"
+                className="rg-card-fill"
               />
             </div>
           </div>
-        ) : (
-          <div className="theory-frame-solution">
-            <blockquote className="answer-key rg-quote">
-              <p>{DIAGNOSTICO.proposito}</p>
-            </blockquote>
-            <div className="theory-solution-grid">
-              <div className="theory-solution-left">
-                <RgFigure
-                  src="/img/refactoring-guru/solucao-assinatura.png"
-                  alt="Diagrama do mecanismo de assinatura: assinantes pedem inscrição à publicadora que mantém subscribers[], addSubscriber e removeSubscriber"
-                  caption="Mecanismo de assinatura: a publicadora guarda a lista de assinantes e oferece métodos para adicionar e remover"
-                  className="rg-card-sub"
-                />
-                <ul className="theory-mech-list">
-                  {DIAGNOSTICO.mecanismo.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="theory-solution-right">
-                <RgFigure
-                  src="/img/refactoring-guru/solucao-notificacao.png"
-                  alt="Diagrama da notificação: a publicadora executa notifySubscribers() e chama update() em cada assinante da lista"
-                  caption="Notificação: no evento, a publicadora chama atualizar (update) em cada assinante"
-                  className="rg-card-fill"
-                />
-              </div>
+          <div className="theory-bridge-col">
+            <div className="theory-rounds-stack">
+              {DIAGNOSTICO.rodadas.map((c) => (
+                <article key={c.rodada} className="concept theory-round-compact">
+                  <small>{c.rodada}</small>
+                  <h3>{c.nome}</h3>
+                  <p>{c.texto}</p>
+                </article>
+              ))}
+            </div>
+            <RgFigure
+              src="/img/refactoring-guru/analogia-comic.png"
+              alt="Analogia de assinaturas de revistas e jornais: o cliente assina no notebook e o entregador entrega apenas na casa assinante"
+              caption="Assinaturas de revistas e jornais"
+              className="rg-card-analogy"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="theory-frame-solution">
+          <blockquote className="answer-key rg-quote">
+            <p>{DIAGNOSTICO.proposito}</p>
+          </blockquote>
+          <div className="theory-solution-grid">
+            <div className="theory-solution-left">
+              <RgFigure
+                src="/img/refactoring-guru/solucao-assinatura.png"
+                alt="Diagrama do mecanismo de assinatura: assinantes pedem inscrição à publicadora que mantém subscribers[], addSubscriber e removeSubscriber"
+                caption="Mecanismo de assinatura: a publicadora guarda a lista de assinantes e oferece métodos para adicionar e remover"
+                className="rg-card-sub"
+              />
+              <ul className="theory-mech-list">
+                {DIAGNOSTICO.mecanismo.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="theory-solution-right">
+              <RgFigure
+                src="/img/refactoring-guru/solucao-notificacao.png"
+                alt="Diagrama da notificação: a publicadora executa notifySubscribers() e chama update() em cada assinante da lista"
+                caption="Notificação: no evento, a publicadora chama atualizar (update) em cada assinante"
+                className="rg-card-fill"
+              />
             </div>
           </div>
-        )}
-
-        <RgCredit extra={gamma} compact />
-      </Sheet>
-    )
-  }
-
-  return (
-    <Sheet title={DIAGNOSTICO.titulo} className="theory-sheet theory-student-sheet">
-      <blockquote className="answer-key rg-quote">
-        <p>{DIAGNOSTICO.proposito}</p>
-      </blockquote>
-
-      <div className="theory-student-stack">
-        <div className="cards3 theory-rounds">
-          {DIAGNOSTICO.rodadas.map((c) => (
-            <article key={c.rodada} className="concept">
-              <small>{c.rodada}</small>
-              <h3>{c.nome}</h3>
-              <p>{c.texto}</p>
-            </article>
-          ))}
         </div>
+      )}
 
-        <RgFigure
-          src="/img/refactoring-guru/problema-visitar-loja.png"
-          alt="Ilustração do cliente indo e voltando várias vezes à loja enquanto a placa anuncia o produto para logo"
-          caption="Rodada 1 — visitando a loja: viagens inúteis"
-        />
-        <RgFigure
-          src="/img/refactoring-guru/problema-spam.png"
-          alt="Ilustração da loja enviando e-mails para todas as casas; a maioria responde QUE?! e só um cliente comemora OBA!"
-          caption="Rodada 2 — enviando spam: avisos para quem não quer"
-        />
-        <RgFigure
-          src="/img/refactoring-guru/solucao-assinatura.png"
-          alt="Diagrama do mecanismo de assinatura: assinantes pedem inscrição à publicadora que mantém subscribers[], addSubscriber e removeSubscriber"
-          caption="Mecanismo de assinatura: a publicadora guarda a lista de assinantes e oferece métodos para adicionar e remover"
-        />
-        <RgFigure
-          src="/img/refactoring-guru/solucao-notificacao.png"
-          alt="Diagrama da notificação: a publicadora executa notifySubscribers() e chama update() em cada assinante da lista"
-          caption="Notificação: no evento, a publicadora chama atualizar (update) em cada assinante"
-        />
-
-        <div className="theory-points">
-          <ul>
-            {DIAGNOSTICO.mecanismo.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-          <p className="answer-key theory-analogy">{DIAGNOSTICO.analogia}</p>
-        </div>
-
-        <RgFigure
-          src="/img/refactoring-guru/analogia-comic.png"
-          alt="Analogia de assinaturas de revistas e jornais: o cliente assina no notebook e o entregador entrega apenas na casa assinante"
-          caption="Assinaturas de revistas e jornais"
-        />
-      </div>
-
-      <RgCredit extra={gamma} />
+      <RgCredit extra={gamma} compact />
     </Sheet>
   )
 }
@@ -322,10 +268,11 @@ export function ObjetivoRevelado() {
   )
 }
 
-export function PaperCard() {
+export function PaperCard({ compact = false }: { compact?: boolean }) {
   const a = ESTACAO2.artigo
   return (
-    <div className="paper-card">
+    <div className={`paper-card${compact ? ' paper-card-compact' : ''}`}>
+      <p className="paper-fonte-rotulo">{a.fonteRotulo}</p>
       <p className="paper-cite">{a.citacao}</p>
       <p className="paper-primary-link">
         <a className="paper-pdf-btn" href={a.pdfUrl} target="_blank" rel="noopener noreferrer">
@@ -339,6 +286,84 @@ export function PaperCard() {
         </a>
       </p>
     </div>
+  )
+}
+
+type ExcerptPair = { original: string; traducao: string }
+
+function isDecouplingParagraph(original: string) {
+  return (
+    original.startsWith('— Space decoupling') ||
+    original.startsWith('— Time decoupling') ||
+    original.startsWith('— Synchronization decoupling')
+  )
+}
+
+function ExcerptPairBlock({
+  pair,
+  compact = false,
+  highlight = false,
+  translated = false,
+}: {
+  pair: ExcerptPair
+  compact?: boolean
+  highlight?: boolean
+  translated?: boolean
+}) {
+  const classes = [
+    'article-excerpt-item',
+    compact ? 'article-excerpt-item-compact' : '',
+    highlight ? 'article-excerpt-item-highlight' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <div className={classes}>
+      {translated ? (
+        <p className="article-excerpt-traducao" lang="pt-BR">
+          {pair.traducao}
+        </p>
+      ) : (
+        <p className="article-excerpt-text" lang="en">
+          {pair.original}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function ArticleExcerpt({ compact = false }: { compact?: boolean }) {
+  const t = ESTACAO2.trecho
+  const [translated, setTranslated] = useState(false)
+  return (
+    <aside className={`article-excerpt${compact ? ' article-excerpt-compact' : ''}`}>
+      <div className="article-excerpt-head">
+        <h3 className="article-excerpt-title">Seção 2 do artigo (na íntegra)</h3>
+        <button
+          type="button"
+          className="ghost article-excerpt-toggle"
+          aria-pressed={translated}
+          onClick={() => setTranslated((v) => !v)}
+        >
+          {translated ? 'Ver original (inglês)' : 'Traduzir para português'}
+        </button>
+      </div>
+      <p className="article-excerpt-local hint">
+        {t.local}
+        {translated ? ' · tradução livre' : ''}
+      </p>
+      <div className="article-excerpt-body">
+        {t.paragrafos.map((item) => (
+          <ExcerptPairBlock
+            key={item.original.slice(0, 48)}
+            pair={item}
+            compact={compact}
+            highlight={isDecouplingParagraph(item.original)}
+            translated={translated}
+          />
+        ))}
+      </div>
+    </aside>
   )
 }
 
@@ -363,11 +388,12 @@ export function StationPrompt({ id, host = false }: { id: 'e1' | 'e2' | 'e3'; ho
   }
   if (id === 'e2') {
     return (
-      <>
-        <PaperCard />
+      <div className={`e2-prompt${host ? ' e2-prompt-host' : ''}`}>
+        <PaperCard compact={host} />
         <p className="lead">{ESTACAO2.enunciado}</p>
+        <ArticleExcerpt compact={host} />
         {host && (
-          <div className="cards2">
+          <div className="cards2 e2-host-questions">
             <article className="concept">
               <h3>{ESTACAO2.perguntaDimensoes}</h3>
               <p className="hint">{ESTACAO2.opcoes.map((o) => o.nome).join(' · ')}</p>
@@ -378,7 +404,7 @@ export function StationPrompt({ id, host = false }: { id: 'e1' | 'e2' | 'e3'; ho
             </article>
           </div>
         )}
-      </>
+      </div>
     )
   }
   if (host) {
@@ -400,9 +426,9 @@ export function StationPrompt({ id, host = false }: { id: 'e1' | 'e2' | 'e3'; ho
   return (
     <>
       <p className="lead">{ESTACAO3.enunciado}</p>
-      <div className="cards2">
+      <div className="cards2 e3-cards">
         {ESTACAO3.ordens.map((o) => (
-          <article key={o.id}>
+          <article key={o.id} className="e3-card">
             <h3>{o.titulo}</h3>
             <Code>{o.codigo}</Code>
           </article>

@@ -2,19 +2,22 @@ import { describe, expect, it } from 'vitest'
 
 import {
   adjustedTargetArrivalMs,
+  adjustedTargetSoldOutMs,
   analyzeR1Tradeoff,
   buildLeaderboard,
   buildR1Schedule,
   buildR2Schedule,
   buildR3Schedule,
   computeElapsedMs,
+  filterCatalogProducts,
   formatAvg,
   formatDelay,
   hashSeed,
   mulberry32,
+  R2_PRODUCT_IDS,
+  R3_ARRIVAL_PRODUCT_IDS,
   R3_PRODUCT_IDS,
   roundSeedSalt,
-  SCORE_RULE_SUMMARY,
   STORE_PRODUCTS,
   scoreR1,
   scoreR2,
@@ -26,6 +29,7 @@ import {
   summarizeR3,
   TARGET_PRODUCT_ID,
   targetArrivalMs,
+  targetSoldOutMs,
 } from './game'
 
 describe('PRNG e roteiro determinístico', () => {
@@ -41,19 +45,28 @@ describe('PRNG e roteiro determinístico', () => {
     expect(seqA.every((n) => n >= 0 && n < 1)).toBe(true)
   })
 
-  it('r1 sorteia chegada determinística entre 25% e 72% do tempo', () => {
-    const s1 = buildR1Schedule('SAL01', '2026-12-03T10:00:00Z', 40)
-    const s2 = buildR1Schedule('SAL01', '2026-12-03T10:00:00Z', 40)
+  it('r1 sorteia chegada determinística entre 30 000 e 40 000 ms e esgota em 40 000 ms', () => {
+    const s1 = buildR1Schedule('SAL01', '2026-12-03T10:00:00Z', 60)
+    const s2 = buildR1Schedule('SAL01', '2026-12-03T10:00:00Z', 60)
     expect(s1).toEqual(s2)
-    expect(s1.arrivalMs).toBeGreaterThanOrEqual(10000)
-    expect(s1.arrivalMs).toBeLessThanOrEqual(28800)
+    expect(s1.durationMs).toBe(60000)
+    expect(s1.soldOutMs).toBe(40000)
+    for (let i = 0; i < 200; i++) {
+      const s = buildR1Schedule(`S${i}`, `salt-${i}`, 60)
+      expect(s.arrivalMs).toBeGreaterThanOrEqual(30000)
+      expect(s.arrivalMs).toBeLessThanOrEqual(40000)
+      expect(s.arrivalMs % 100).toBe(0)
+      expect(s.soldOutMs).toBe(40000)
+      expect(s.arrivalMs).toBeLessThan(s.soldOutMs)
+    }
   })
 
   it('r2 gera 12 avisos ordenados com exatamente um Nébula e vários inúteis antes', () => {
     const s1 = buildR2Schedule('SAL01', '2026-12-03T10:05:00Z', 40)
     const s2 = buildR2Schedule('SAL01', '2026-12-03T10:05:00Z', 40)
     expect(s1).toEqual(s2)
-    expect(s1.events).toHaveLength(STORE_PRODUCTS.length)
+    expect(R2_PRODUCT_IDS).toHaveLength(12)
+    expect(s1.events).toHaveLength(R2_PRODUCT_IDS.length)
     const targets = s1.events.filter((e) => e.product.id === TARGET_PRODUCT_ID)
     expect(targets).toHaveLength(1)
     expect(targets[0].atMs).toBe(s1.nebulaAtMs)
@@ -65,17 +78,80 @@ describe('PRNG e roteiro determinístico', () => {
     }
   })
 
-  it('r3 gera catálogo embaralhado e 6 chegadas distintas incluindo o Nébula', () => {
+  it('r2 permanece idêntica para a mesma semente mesmo com catálogo da loja ampliado', () => {
+    expect(STORE_PRODUCTS.length).toBeGreaterThan(R2_PRODUCT_IDS.length)
+    const s1 = buildR2Schedule('SAL01', '2026-12-03T10:05:00Z', 40)
+    expect(s1.nebulaAtMs).toBe(21800)
+    expect(s1.events.map((e) => ({ id: e.id, pid: e.product.id, atMs: e.atMs }))).toEqual([
+      { id: 'r2-0-quasar', pid: 'quasar', atMs: 3900 },
+      { id: 'r2-1-halo', pid: 'halo', atMs: 5400 },
+      { id: 'r2-2-prisma', pid: 'prisma', atMs: 7800 },
+      { id: 'r2-3-eco', pid: 'eco', atMs: 10700 },
+      { id: 'r2-4-cometa', pid: 'cometa', atMs: 13600 },
+      { id: 'r2-5-aurora', pid: 'aurora', atMs: 15800 },
+      { id: 'r2-6-cosmo', pid: 'cosmo', atMs: 19200 },
+      { id: 'r2-7-nebula', pid: 'nebula', atMs: 21800 },
+      { id: 'r2-8-pulso', pid: 'pulso', atMs: 23800 },
+      { id: 'r2-9-orbita', pid: 'orbita', atMs: 27600 },
+      { id: 'r2-10-vertice', pid: 'vertice', atMs: 29200 },
+      { id: 'r2-11-estrela', pid: 'estrela', atMs: 31800 },
+    ])
+    const s2 = buildR2Schedule('XYZ99', 'seed-fixed', 40)
+    expect(s2.nebulaAtMs).toBe(21500)
+    expect(s2.events.map((e) => e.product.id)).toEqual([
+      'cometa',
+      'orbita',
+      'cosmo',
+      'eco',
+      'vertice',
+      'aurora',
+      'halo',
+      'nebula',
+      'quasar',
+      'prisma',
+      'pulso',
+      'estrela',
+    ])
+  })
+
+  it('r3 gera catálogo de 20 produtos embaralhado e 6 chegadas (casas) incluindo o Nébula', () => {
     const s1 = buildR3Schedule('SAL01', '2026-12-03T10:10:00Z', 40)
     const s2 = buildR3Schedule('SAL01', '2026-12-03T10:10:00Z', 40)
     expect(s1).toEqual(s2)
-    expect(s1.catalog).toHaveLength(R3_PRODUCT_IDS.length)
-    expect(s1.events).toHaveLength(R3_PRODUCT_IDS.length)
+    expect(STORE_PRODUCTS).toHaveLength(20)
+    expect(R3_PRODUCT_IDS).toHaveLength(20)
+    expect(R3_ARRIVAL_PRODUCT_IDS).toHaveLength(6)
+    expect(s1.catalog).toHaveLength(20)
+    expect(s1.houseCatalog).toHaveLength(6)
+    expect(s1.events).toHaveLength(6)
     expect(s1.catalog.some((p) => p.id === TARGET_PRODUCT_ID)).toBe(true)
+    expect(new Set(s1.catalog.map((p) => p.id)).size).toBe(20)
+    const tops = Array.from({ length: 40 }, (_, i) => buildR3Schedule(`S${i}`, `salt-r3-${i}`, 40).catalog[0].id)
+    expect(tops.some((id) => id !== TARGET_PRODUCT_ID)).toBe(true)
+    expect(new Set(tops).size).toBeGreaterThan(1)
+    expect(s1.houseCatalog.map((p) => p.id).sort()).toEqual([...R3_ARRIVAL_PRODUCT_IDS].sort())
+    expect(s1.events.map((e) => e.product.id).sort()).toEqual([...R3_ARRIVAL_PRODUCT_IDS].sort())
     const nebula = s1.events.find((e) => e.product.id === TARGET_PRODUCT_ID)!
     expect(nebula.atMs).toBe(s1.nebulaAtMs)
     expect(nebula.atMs).toBeGreaterThan(5000)
     expect(nebula.atMs).toBeLessThan(35000)
+    // Chegadas da R3 permanecem estáveis para a mesma semente (RNG das casas antes do catálogo UI)
+    expect(s1.events.map((e) => ({ id: e.id, pid: e.product.id, atMs: e.atMs }))).toEqual([
+      { id: 'r3-0-aurora', pid: 'aurora', atMs: 7700 },
+      { id: 'r3-1-orbita', pid: 'orbita', atMs: 11400 },
+      { id: 'r3-2-prisma', pid: 'prisma', atMs: 16200 },
+      { id: 'r3-3-nebula', pid: 'nebula', atMs: 21400 },
+      { id: 'r3-4-halo', pid: 'halo', atMs: 25000 },
+      { id: 'r3-5-estrela', pid: 'estrela', atMs: 31200 },
+    ])
+  })
+
+  it('filtra o catálogo por nome/detalhe ignorando acento e maiúsculas', () => {
+    const hit = filterCatalogProducts(STORE_PRODUCTS, 'NEBULA')
+    expect(hit.map((p) => p.id)).toEqual(['nebula'])
+    expect(filterCatalogProducts(STORE_PRODUCTS, 'órbita').some((p) => p.id === 'orbita')).toBe(true)
+    expect(filterCatalogProducts(STORE_PRODUCTS, 'ssd').some((p) => p.id === 'nimbus')).toBe(true)
+    expect(filterCatalogProducts(STORE_PRODUCTS, '')).toHaveLength(STORE_PRODUCTS.length)
   })
 })
 
@@ -113,12 +189,15 @@ describe('relógio da rodada com pausa e retomada', () => {
     expect(roundSeedSalt({ timer_started_at: 'T3' })).toBe('T3')
   })
 
-  it('retorna o instante de chegada do alvo e ajusta corretamente ao mexer no timer (+15 s / encerrar)', () => {
+  it('retorna o instante de chegada/esgotado do alvo e ajusta corretamente ao mexer no timer (+15 s / pausa / encerrar)', () => {
     const salt = '2026-12-03T10:00:00.000Z'
-    const r1Arrival = targetArrivalMs('SAL01', 'r1', salt, 40)
+    const r1Arrival = targetArrivalMs('SAL01', 'r1', salt, 60)
+    const r1SoldOut = targetSoldOutMs('SAL01', 'r1', salt, 60)
     const r2Arrival = targetArrivalMs('SAL01', 'r2', salt, 40)
     const r3Arrival = targetArrivalMs('SAL01', 'r3', salt, 40)
-    expect(r1Arrival).toBe(buildR1Schedule('SAL01', salt, 40).arrivalMs)
+    expect(r1Arrival).toBe(buildR1Schedule('SAL01', salt, 60).arrivalMs)
+    expect(r1SoldOut).toBe(40000)
+    expect(targetSoldOutMs('SAL01', 'r2', salt, 40)).toBeNull()
     expect(r2Arrival).toBe(buildR2Schedule('SAL01', salt, 40).nebulaAtMs)
     expect(r3Arrival).toBe(buildR3Schedule('SAL01', salt, 40).nebulaAtMs)
 
@@ -126,34 +205,51 @@ describe('relógio da rodada com pausa e retomada', () => {
     const room = {
       code: 'SAL01',
       phase: 'r1',
-      timer_seconds: 40,
+      timer_seconds: 60,
       timer_started_at: salt,
       timer_paused_at: null,
-      data: { seed: salt, chegadaAlvoMs: { r1: r1Arrival } },
+      data: { seed: salt, chegadaAlvoMs: { r1: r1Arrival }, esgotaAlvoMs: { r1: 40000 } },
     }
-    // +15 s antes da chegada (remaining=35 -> newSeconds=50): desloca chegada em +10 s relativo ao novo início
-    expect(adjustedTargetArrivalMs(room, 50, startMs + 5000, 40)).toBe(r1Arrival + 10000)
-    // +15 s após a chegada (aos 35 s): deslocamento fica negativo para manter o atraso real desde a chegada
-    expect(adjustedTargetArrivalMs(room, 20, startMs + 35000, 40)).toBe(r1Arrival - 35000)
-    // Encerrar tempo antes da chegada mantém a chegada positiva (impede compra indevida)
-    expect(adjustedTargetArrivalMs(room, 0, startMs + 5000, 40)).toBe(r1Arrival)
+    // +15 s antes da chegada (aos 5 s: remaining=55 -> newSeconds=70): chegada e esgotado deslocam juntos (+10 s)
+    expect(adjustedTargetArrivalMs(room, 70, startMs + 5000, 60)).toBe(r1Arrival + 10000)
+    expect(adjustedTargetSoldOutMs(room, 70, startMs + 5000, 60)).toBe(50000)
+    // Pausado aos 10 s (remaining=50 -> newSeconds=65): desloca +5 s para chegada e esgotado
+    const pausedRoom = {
+      ...room,
+      timer_paused_at: new Date(startMs + 10000).toISOString(),
+    }
+    expect(adjustedTargetArrivalMs(pausedRoom, 65, startMs + 25000, 60)).toBe(r1Arrival + 5000)
+    expect(adjustedTargetSoldOutMs(pausedRoom, 65, startMs + 25000, 60)).toBe(45000)
+    // +15 s entre chegada e esgotado (aos 39,5 s: remaining=20,5 -> newSeconds=36):
+    // chegada já passou (fica negativa), esgotado ainda está no futuro (+16 s a partir do novo início)
+    expect(adjustedTargetArrivalMs(room, 36, startMs + 39500, 60)).toBe(r1Arrival - 39500)
+    expect(adjustedTargetSoldOutMs(room, 36, startMs + 39500, 60)).toBe(40000 + 36000 - 60000)
+    // +15 s após o esgotado (aos 45 s: remaining=15 -> newSeconds=30): ambos negativos (já ocorreram)
+    expect(adjustedTargetArrivalMs(room, 30, startMs + 45000, 60)).toBe(r1Arrival - 45000)
+    expect(adjustedTargetSoldOutMs(room, 30, startMs + 45000, 60)).toBe(40000 - 45000)
+    // Encerrar tempo antes da chegada mantém chegada e esgotado positivos (impede compra indevida)
+    expect(adjustedTargetArrivalMs(room, 0, startMs + 5000, 60)).toBe(r1Arrival)
+    expect(adjustedTargetSoldOutMs(room, 0, startMs + 5000, 60)).toBe(40000)
     // Fase fora de r1/r2/r3 retorna null
     expect(adjustedTargetArrivalMs({ ...room, phase: 'e1' }, 75, startMs + 5000, 60)).toBeNull()
+    expect(adjustedTargetSoldOutMs({ ...room, phase: 'r2' }, 55, startMs + 5000, 40)).toBeNull()
   })
 })
 
 describe('métricas do jogo', () => {
-  it('calcula médias, máximo, pódio e ausências na rodada 1', () => {
+  it('calcula médias, máximo, pódio, esgotados e ausências na rodada 1', () => {
     const s = summarizeR1([
       { userId: 'u1', name: 'Ana', payload: { visitas: 8, atraso_ms: 1500 } },
       { userId: 'u2', name: 'Bia', payload: { visitas: 12, atraso_ms: 900 } },
       { userId: 'u3', name: 'Caio', payload: { visitas: 4, atraso_ms: 2100 } },
-      { userId: 'u4', name: 'Duda', payload: { visitas: 16, atraso_ms: null } },
+      { userId: 'u4', name: 'Duda', payload: { visitas: 16, atraso_ms: null, esgotado: true } },
+      { userId: 'u5', name: 'Eva', payload: { visitas: 0, atraso_ms: null } },
     ])
-    expect(s.total).toBe(4)
+    expect(s.total).toBe(5)
     expect(s.compraram).toBe(3)
-    expect(s.naoCompraram).toBe(1)
-    expect(s.mediaVisitas).toBe(10)
+    expect(s.naoCompraram).toBe(2)
+    expect(s.chegaramTarde).toBe(1)
+    expect(s.mediaVisitas).toBe(8)
     expect(s.maxVisitas).toBe(16)
     expect(s.totalVisitas).toBe(40)
     expect(s.mediaAtrasoMs).toBe(1500)
@@ -200,11 +296,6 @@ describe('pontuação do jogo e placar acumulado', () => {
     expect(speedBonus(5000)).toBe(25)
     expect(speedBonus(10000)).toBe(0)
     expect(speedBonus(18000)).toBe(0)
-    expect(SCORE_RULE_SUMMARY).toContain('+100')
-    expect(SCORE_RULE_SUMMARY).toContain('E1')
-    expect(SCORE_RULE_SUMMARY).toContain('E2')
-    expect(SCORE_RULE_SUMMARY).toContain('E3')
-    expect(SCORE_RULE_SUMMARY).toContain('Encomenda')
   })
 
   it('pontua rodada 1 com compra certa, rapidez, −5 por visita perdida e mínimo 0', () => {
@@ -299,6 +390,7 @@ describe('trade-off da rodada 1 (polling)', () => {
     const empty = analyzeR1Tradeoff([])
     expect(empty.hasData).toBe(false)
     expect(empty.summary.toLowerCase()).toContain('visit')
+    expect(empty.summary.toLowerCase()).toContain('esgotado')
 
     const oneBuyer = analyzeR1Tradeoff([
       { userId: 'u1', name: 'Ana', payload: { visitas: 6, atraso_ms: 1200 } },

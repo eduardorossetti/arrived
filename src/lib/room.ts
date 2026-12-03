@@ -2,9 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
 
-import { adjustedTargetArrivalMs, type RoundStep, targetArrivalMs } from './game'
+import {
+  adjustedTargetArrivalMs,
+  adjustedTargetSoldOutMs,
+  type RoundStep,
+  targetArrivalMs,
+  targetSoldOutMs,
+} from './game'
 import { type PhaseId, phaseOf } from './phases'
 import { SCORING_STEPS } from './report'
+
+import type { FeiraEvent, FeiraSubscription } from './feira'
+
+export type { FeiraEvent, FeiraSubscription }
 
 const rawUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
 // 'same-origin': a API do Supabase é servida pelo mesmo endereço do app (proxy do Vite + túnel), ver README.
@@ -32,6 +42,7 @@ export type Room = {
     diagnosticoQuadro?: 0 | 1
     seed?: string
     chegadaAlvoMs?: Partial<Record<RoundStep, number>>
+    esgotaAlvoMs?: Partial<Record<RoundStep, number>>
   }
 }
 
@@ -372,6 +383,120 @@ export async function fetchSubmission(id: string): Promise<Submission | null> {
   return data as Submission | null
 }
 
+/** Assinaturas da Feira de Observers (fase mural). */
+export function useFeiraSubscriptions(code: string, enabled = true): FeiraSubscription[] {
+  const generation = useRef(0)
+  useEffect(() => {
+    generation.current++
+    return () => {
+      generation.current++
+    }
+  }, [code])
+  const [rows, setRows] = useState<Map<string, FeiraSubscription>>(new Map())
+  const load = useCallback(async () => {
+    const current = ++generation.current
+    const { data, error } = await supabase.from('feira_subscriptions').select('*').eq('room_code', code)
+    if (error || current !== generation.current) return
+    setRows(
+      new Map(((data as FeiraSubscription[] | null) ?? []).map((s) => [`${s.subscriber_id}:${s.publisher_id}`, s])),
+    )
+  }, [code])
+  useChannel(
+    `feira-subs:${code}`,
+    enabled,
+    (ch) =>
+      ch.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'feira_subscriptions', filter: `room_code=eq.${code}` },
+        (p) => {
+          generation.current++
+          if (p.eventType === 'DELETE') {
+            const old = p.old as Partial<FeiraSubscription>
+            if (old.subscriber_id && old.publisher_id) {
+              setRows((m) => {
+                const next = new Map(m)
+                next.delete(`${old.subscriber_id}:${old.publisher_id}`)
+                return next
+              })
+            } else {
+              void load()
+            }
+            return
+          }
+          const row = p.new as FeiraSubscription
+          if (row?.subscriber_id && row?.publisher_id) {
+            setRows((m) => new Map(m).set(`${row.subscriber_id}:${row.publisher_id}`, row))
+          }
+        },
+      ),
+    load,
+  )
+  return [...rows.values()]
+}
+
+/** Disparos da Feira de Observers (fase mural). */
+export function useFeiraEvents(code: string, enabled = true): FeiraEvent[] {
+  const generation = useRef(0)
+  useEffect(() => {
+    generation.current++
+    return () => {
+      generation.current++
+    }
+  }, [code])
+  const [rows, setRows] = useState<Map<string, FeiraEvent>>(new Map())
+  const load = useCallback(async () => {
+    const current = ++generation.current
+    const { data, error } = await supabase
+      .from('feira_events')
+      .select('*')
+      .eq('room_code', code)
+      .order('created_at', { ascending: true })
+    if (error || current !== generation.current) return
+    setRows(new Map(((data as FeiraEvent[] | null) ?? []).map((e) => [e.id, e])))
+  }, [code])
+  useChannel(
+    `feira-events:${code}`,
+    enabled,
+    (ch) =>
+      ch.on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'feira_events', filter: `room_code=eq.${code}` },
+        (p) => {
+          generation.current++
+          const row = p.new as FeiraEvent
+          if (row?.id) setRows((m) => new Map(m).set(row.id, row))
+        },
+      ),
+    load,
+  )
+  return [...rows.values()]
+}
+
+export async function subscribeFeira(code: string, publisherId: string) {
+  const { error } = await supabase.from('feira_subscriptions').insert({
+    room_code: code,
+    publisher_id: publisherId,
+  })
+  if (error) throw error
+}
+
+export async function unsubscribeFeira(code: string, publisherId: string) {
+  const uid = await ensureSession()
+  const { error } = await supabase
+    .from('feira_subscriptions')
+    .delete()
+    .eq('room_code', code)
+    .eq('subscriber_id', uid)
+    .eq('publisher_id', publisherId)
+  if (error) throw error
+}
+
+export async function fireFeiraEvent(code: string, evento: string) {
+  const { data, error } = await supabase.from('feira_events').insert({ room_code: code, evento }).select().single()
+  if (error) throw error
+  return data as FeiraEvent
+}
+
 /** Lê envios pontuados da aula (r1–r3, e1–e3, encomenda) e nomes da sala apenas na fase `podio`. */
 export function useRoomLessonScores(code: string, enabled: boolean, refreshKey = '') {
   const [rows, setRows] = useState<{ user_id: string; step: string; payload: unknown }[]>([])
@@ -440,10 +565,12 @@ function isRoundPhase(phase: PhaseId): phase is RoundStep {
 }
 
 function roundPhaseData(code: string, phase: RoundStep, seed: string): Room['data'] {
-  const durationSec = phaseOf(phase).timer ?? 40
+  const durationSec = phaseOf(phase).timer ?? (phase === 'r1' ? 60 : 40)
+  const soldOut = targetSoldOutMs(code, phase, seed, durationSec)
   return {
     seed,
     chegadaAlvoMs: { [phase]: targetArrivalMs(code, phase, seed, durationSec) },
+    ...(soldOut !== null ? { esgotaAlvoMs: { [phase]: soldOut } } : {}),
   }
 }
 
@@ -485,11 +612,17 @@ export async function setTimer(
   if (freshSeed) {
     patch.data = room && isRoundPhase(room.phase) ? roundPhaseData(code, room.phase, now) : { seed: now }
   } else if (room && roundedSeconds !== null && isRoundPhase(room.phase)) {
-    const adjusted = adjustedTargetArrivalMs(room, roundedSeconds, serverNow(), phaseOf(room.phase).timer ?? 40)
+    const baseSec = phaseOf(room.phase).timer ?? (room.phase === 'r1' ? 60 : 40)
+    const nowMs = serverNow()
+    const adjusted = adjustedTargetArrivalMs(room, roundedSeconds, nowMs, baseSec)
+    const adjustedSoldOut = adjustedTargetSoldOutMs(room, roundedSeconds, nowMs, baseSec)
     if (adjusted !== null) {
       patch.data = {
         ...room.data,
         chegadaAlvoMs: { ...room.data.chegadaAlvoMs, [room.phase]: adjusted },
+        ...(adjustedSoldOut !== null
+          ? { esgotaAlvoMs: { ...room.data.esgotaAlvoMs, [room.phase]: adjustedSoldOut } }
+          : {}),
       }
     }
   }

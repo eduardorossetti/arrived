@@ -36,7 +36,7 @@ export type Phase = {
 export const PHASES: Phase[] = [
   { id: 'abertura', titulo: 'O Nébula chega hoje' },
   { id: 'palavra', titulo: 'Uma palavra', bloom: 'Lembrar', timer: 30, step: 'palavra' },
-  { id: 'r1', titulo: 'Rodada 1 — Ir à loja', bloom: 'Entender', timer: 40, step: 'r1' },
+  { id: 'r1', titulo: 'Rodada 1 — Ir à loja', bloom: 'Entender', timer: 60, step: 'r1' },
   { id: 'r1_resultado', titulo: 'Resultado — Rodada 1', bloom: 'Entender' },
   { id: 'r2', titulo: 'Rodada 2 — A loja avisa todo mundo', bloom: 'Entender', timer: 40, step: 'r2' },
   { id: 'r2_resultado', titulo: 'Resultado — Rodada 2', bloom: 'Entender' },
@@ -52,7 +52,7 @@ export const PHASES: Phase[] = [
   { id: 'e3', titulo: 'Estação 3 — Avaliar', bloom: 'Avaliar', timer: 60, step: 'e3' },
   { id: 'e3_resultado', titulo: 'Resultado — Estação 3', bloom: 'Avaliar' },
   { id: 'encomenda', titulo: 'Seu Observer', bloom: 'Criar', timer: 120, step: 'encomenda' },
-  { id: 'mural', titulo: 'Mural e revelação', bloom: 'Criar' },
+  { id: 'mural', titulo: 'Feira e revelação', bloom: 'Criar' },
   { id: 'podio', titulo: 'Pódio final' },
   { id: 'relatorio', titulo: 'Relatório da aula' },
 ]

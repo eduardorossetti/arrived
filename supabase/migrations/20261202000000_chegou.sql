@@ -27,6 +27,7 @@ begin
     if jsonb_typeof(payload->'visitas') is distinct from 'number' then return false; end if;
     n := ((payload->'visitas')::text)::numeric;
     if n < 0 or n > 1000 or trunc(n) <> n then return false; end if;
+    if payload->'esgotado' is not null and jsonb_typeof(payload->'esgotado') is distinct from 'boolean' then return false; end if;
     if jsonb_typeof(payload->'atraso_ms') = 'null' then
       return true;
     elsif jsonb_typeof(payload->'atraso_ms') = 'number' then
@@ -215,21 +216,24 @@ $$;
 --   * decorrido_servidor_ms = coalesce(timer_paused_at, now()) - timer_started_at
 --   * atraso_ms = clamp(0..600000, decorrido_servidor_ms - chegada_alvo_ms)
 --   * Em UPDATE, se o envio anterior já tinha compra carimbada, mantém o atraso_ms carimbado.
---   * Se a sala não tiver chegadaAlvoMs gravada, o timer não estiver iniciado (nulo ou aguardando
---     ▶ Iniciar com timer_paused_at <= timer_started_at), ou o envio chegar mais de 500 ms antes
---     de chegada_alvo_ms (tolerância de sincronização de relógio), a compra é rejeitada
---     (atraso_ms := null e, na r2, certo := false).
+--   * Se a sala não tiver chegadaAlvoMs gravada (ou esgotaAlvoMs na r1), o timer não estiver
+--     iniciado (nulo ou aguardando ▶ Iniciar com timer_paused_at <= timer_started_at), o envio
+--     chegar mais de 500 ms antes de chegada_alvo_ms, ou (na r1) mais de 500 ms depois de
+--     esgota_alvo_ms, a compra é rejeitada (atraso_ms := null; na r1 esgotado := true se passou do
+--     esgotamento; na r2 certo := false).
 create function public.guard_submission() returns trigger
 language plpgsql set search_path = '' as $$
 declare
-  v_room        record;
-  v_arrival_raw jsonb;
-  v_arrival_ms  numeric;
-  v_elapsed_ms  numeric;
-  v_delay_ms    integer;
-  v_is_purchase boolean := false;
-  v_old_stamped jsonb;
-  v_valid_clock boolean := false;
+  v_room         record;
+  v_arrival_raw  jsonb;
+  v_arrival_ms   numeric;
+  v_sold_out_raw jsonb;
+  v_sold_out_ms  numeric;
+  v_elapsed_ms   numeric;
+  v_delay_ms     integer;
+  v_is_purchase  boolean := false;
+  v_old_stamped  jsonb;
+  v_valid_clock  boolean := false;
 begin
   if tg_op = 'UPDATE' then
     if new.room_code is distinct from old.room_code or new.step is distinct from old.step then
@@ -290,6 +294,23 @@ begin
   end if;
 
   if not v_is_purchase then
+    if new.step = 'r1' and new.payload->>'esgotado' = 'true' then
+      v_sold_out_raw := v_room.data->'esgotaAlvoMs'->'r1';
+      if jsonb_typeof(v_sold_out_raw) = 'number' then
+        v_sold_out_ms := (v_sold_out_raw::text)::numeric;
+      end if;
+      if v_sold_out_ms is not null
+         and v_sold_out_ms between -600000 and 600000
+         and v_room.timer_started_at is not null
+         and (v_room.timer_paused_at is null or v_room.timer_paused_at > v_room.timer_started_at) then
+        v_elapsed_ms := extract(epoch from (coalesce(v_room.timer_paused_at, now()) - v_room.timer_started_at)) * 1000;
+        if v_elapsed_ms < v_sold_out_ms - 500 then
+          new.payload := jsonb_set(new.payload, '{esgotado}', 'false'::jsonb);
+        end if;
+      else
+        new.payload := jsonb_set(new.payload, '{esgotado}', 'false'::jsonb);
+      end if;
+    end if;
     return new;
   end if;
 
@@ -310,6 +331,9 @@ begin
 
     if v_old_stamped is not null then
       new.payload := jsonb_set(new.payload, '{atraso_ms}', v_old_stamped);
+      if new.step = 'r1' and new.payload ? 'esgotado' then
+        new.payload := jsonb_set(new.payload, '{esgotado}', 'false'::jsonb);
+      end if;
       return new;
     end if;
   end if;
@@ -319,12 +343,21 @@ begin
     v_arrival_ms := (v_arrival_raw::text)::numeric;
   end if;
 
+  if new.step = 'r1' then
+    v_sold_out_raw := v_room.data->'esgotaAlvoMs'->'r1';
+    if jsonb_typeof(v_sold_out_raw) = 'number' then
+      v_sold_out_ms := (v_sold_out_raw::text)::numeric;
+    end if;
+  end if;
+
   if v_arrival_ms is not null
      and v_arrival_ms between -600000 and 600000
+     and (new.step <> 'r1' or (v_sold_out_ms is not null and v_sold_out_ms between -600000 and 600000))
      and v_room.timer_started_at is not null
      and (v_room.timer_paused_at is null or v_room.timer_paused_at > v_room.timer_started_at) then
     v_elapsed_ms := extract(epoch from (coalesce(v_room.timer_paused_at, now()) - v_room.timer_started_at)) * 1000;
-    if v_elapsed_ms >= v_arrival_ms - 500 then
+    if v_elapsed_ms >= v_arrival_ms - 500
+       and (new.step <> 'r1' or v_elapsed_ms <= v_sold_out_ms + 500) then
       v_valid_clock := true;
       v_delay_ms := least(600000::numeric, greatest(0::numeric, round(v_elapsed_ms - v_arrival_ms)))::integer;
     end if;
@@ -332,9 +365,18 @@ begin
 
   if v_valid_clock then
     new.payload := jsonb_set(new.payload, '{atraso_ms}', to_jsonb(v_delay_ms));
+    if new.step = 'r1' and new.payload ? 'esgotado' then
+      new.payload := jsonb_set(new.payload, '{esgotado}', 'false'::jsonb);
+    end if;
   else
     new.payload := jsonb_set(new.payload, '{atraso_ms}', 'null'::jsonb);
-    if new.step = 'r2' then
+    if new.step = 'r1' then
+      if v_elapsed_ms is not null and v_sold_out_ms is not null and v_elapsed_ms > v_sold_out_ms + 500 then
+        new.payload := jsonb_set(new.payload, '{esgotado}', 'true'::jsonb);
+      elsif new.payload ? 'esgotado' then
+        new.payload := jsonb_set(new.payload, '{esgotado}', 'false'::jsonb);
+      end if;
+    elsif new.step = 'r2' then
       new.payload := jsonb_set(new.payload, '{certo}', 'false'::jsonb);
       if new.payload ? 'comprou' then
         new.payload := jsonb_set(new.payload, '{comprou}', 'false'::jsonb);
@@ -451,5 +493,179 @@ grant execute on function public.server_now() to authenticated, anon;
 revoke all on function public.is_room_member(text) from public;
 grant execute on function public.is_room_member(text) to authenticated;
 
--- Publicação Realtime para sincronizar salas, jogadores e envios.
-alter publication supabase_realtime add table public.rooms, public.players, public.submissions;
+-- ---------- Feira de Observers (fase mural) ----------
+-- Assinaturas ao vivo: aluno assina a publicadora (encomenda) de um colega.
+create table public.feira_subscriptions (
+  room_code     text not null references public.rooms (code) on delete cascade,
+  subscriber_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  publisher_id  uuid not null references auth.users (id) on delete cascade,
+  created_at    timestamptz not null default now(),
+  primary key (room_code, subscriber_id, publisher_id),
+  constraint feira_subscriptions_not_self check (subscriber_id <> publisher_id),
+  foreign key (room_code, subscriber_id) references public.players (room_code, user_id) on delete cascade,
+  foreign key (room_code, publisher_id)  references public.players (room_code, user_id) on delete cascade
+);
+
+create index feira_subscriptions_publisher_idx
+  on public.feira_subscriptions (room_code, publisher_id);
+
+-- Disparos de evento: só quem tem encomenda publicada e só na fase mural.
+create table public.feira_events (
+  id           uuid primary key default gen_random_uuid(),
+  room_code    text not null references public.rooms (code) on delete cascade,
+  publisher_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  evento       text not null check (char_length(btrim(evento)) between 1 and 60),
+  created_at   timestamptz not null default now(),
+  foreign key (room_code, publisher_id) references public.players (room_code, user_id) on delete cascade
+);
+
+create index feira_events_room_created_idx
+  on public.feira_events (room_code, created_at desc);
+
+create function public.has_published_encomenda(p_room_code text, p_user_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from public.submissions s
+    where s.room_code = p_room_code
+      and s.user_id = p_user_id
+      and s.step = 'encomenda'
+  );
+$$;
+
+create function public.room_phase_is(p_room_code text, p_phase text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.rooms r where r.code = p_room_code and r.phase = p_phase
+  );
+$$;
+
+-- Valida assinatura: fase mural, membro, publisher com encomenda, subscriber = auth.uid().
+create function public.guard_feira_subscription() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.subscriber_id is distinct from (select auth.uid()) then
+      raise exception 'Só é permitido cancelar a própria assinatura.'
+        using errcode = 'P0001';
+    end if;
+    if not public.room_phase_is(old.room_code, 'mural') then
+      raise exception 'Assinaturas da Feira só na fase mural.'
+        using errcode = 'P0001';
+    end if;
+    return old;
+  end if;
+
+  if new.subscriber_id is distinct from (select auth.uid()) then
+    raise exception 'Só é permitido assinar em nome próprio.'
+      using errcode = 'P0001';
+  end if;
+  if not public.room_phase_is(new.room_code, 'mural') then
+    raise exception 'Assinaturas da Feira só na fase mural.'
+      using errcode = 'P0001';
+  end if;
+  if not public.has_published_encomenda(new.room_code, new.publisher_id) then
+    raise exception 'Só é possível assinar quem publicou a encomenda.'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+create trigger feira_subscriptions_guard
+  before insert or delete on public.feira_subscriptions
+  for each row execute function public.guard_feira_subscription();
+
+-- Valida disparo: fase mural, publisher = auth, encomenda própria, evento igual, anti-spam.
+create function public.guard_feira_event() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  v_evento text;
+  v_last   timestamptz;
+  v_count  integer;
+begin
+  if new.publisher_id is distinct from (select auth.uid()) then
+    raise exception 'Só é permitido disparar o próprio evento.'
+      using errcode = 'P0001';
+  end if;
+  if not public.room_phase_is(new.room_code, 'mural') then
+    raise exception 'Disparos da Feira só na fase mural.'
+      using errcode = 'P0001';
+  end if;
+  if not public.has_published_encomenda(new.room_code, new.publisher_id) then
+    raise exception 'Publique a encomenda antes de disparar.'
+      using errcode = 'P0001';
+  end if;
+
+  select btrim(s.payload->>'evento') into v_evento
+  from public.submissions s
+  where s.room_code = new.room_code
+    and s.user_id = new.publisher_id
+    and s.step = 'encomenda';
+
+  if v_evento is null or btrim(new.evento) is distinct from v_evento then
+    raise exception 'O evento disparado deve ser o da própria encomenda.'
+      using errcode = 'P0001';
+  end if;
+
+  new.evento := v_evento;
+
+  select max(e.created_at), count(*)::integer
+    into v_last, v_count
+  from public.feira_events e
+  where e.room_code = new.room_code
+    and e.publisher_id = new.publisher_id;
+
+  if v_count >= 15 then
+    raise exception 'Limite de 15 disparos por aluno nesta sala.'
+      using errcode = 'P0001';
+  end if;
+  if v_last is not null and v_last > now() - interval '3 seconds' then
+    raise exception 'Aguarde 3 segundos entre disparos.'
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end $$;
+
+create trigger feira_events_guard
+  before insert on public.feira_events
+  for each row execute function public.guard_feira_event();
+
+alter table public.feira_subscriptions enable row level security;
+alter table public.feira_events enable row level security;
+
+create policy "feira assinaturas visíveis" on public.feira_subscriptions
+  for select to authenticated using (public.is_room_member(room_code));
+create policy "feira aluno assina" on public.feira_subscriptions
+  for insert to authenticated
+  with check (
+    subscriber_id = (select auth.uid())
+    and public.is_room_member(room_code)
+  );
+create policy "feira aluno cancela assinatura" on public.feira_subscriptions
+  for delete to authenticated
+  using (
+    subscriber_id = (select auth.uid())
+    and public.is_room_member(room_code)
+  );
+
+create policy "feira eventos visíveis" on public.feira_events
+  for select to authenticated using (public.is_room_member(room_code));
+create policy "feira aluno dispara" on public.feira_events
+  for insert to authenticated
+  with check (
+    publisher_id = (select auth.uid())
+    and public.is_room_member(room_code)
+  );
+
+grant select, insert, delete on public.feira_subscriptions to authenticated;
+grant select, insert on public.feira_events to authenticated;
+revoke all on function public.has_published_encomenda(text, uuid) from public;
+revoke all on function public.room_phase_is(text, text) from public;
+grant execute on function public.has_published_encomenda(text, uuid) to authenticated;
+grant execute on function public.room_phase_is(text, text) to authenticated;
+
+-- Publicação Realtime para sincronizar salas, jogadores, envios e a Feira.
+alter publication supabase_realtime add table
+  public.rooms, public.players, public.submissions,
+  public.feira_subscriptions, public.feira_events;

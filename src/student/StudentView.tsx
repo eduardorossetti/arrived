@@ -12,11 +12,10 @@ import {
 } from '../components/ClassPanels'
 import {
   AberturaLoja,
+  ArticleExcerpt,
   ObjetivoRevelado,
   PaperCard,
   PlatformReveal,
-  RgCredit,
-  RgFigure,
   StationPrompt,
   TeoriaObserver,
 } from '../components/docs'
@@ -53,13 +52,7 @@ import {
 import { VilaGame } from '../components/retro/VilaMap'
 import { VilaSpamScene } from '../components/retro/VilaSpamScene'
 import { BloomRail, Code, Sheet, Timer } from '../components/ui'
-import {
-  buildNamesMap,
-  extractTextAnswers,
-  listPublishedOrders,
-  mergeRoomSubmissions,
-  type PublishedOrderItem,
-} from '../lib/classStats'
+import { buildNamesMap, extractTextAnswers, listPublishedOrders, mergeRoomSubmissions } from '../lib/classStats'
 import { countWords } from '../lib/cloud'
 import {
   type E2OptionId,
@@ -74,15 +67,16 @@ import {
 } from '../lib/content'
 import { generateObserverSkeleton, validateOrder } from '../lib/encomenda'
 import { getVoteFeedback, reviewGuess, reviewObserverModel } from '../lib/feedback'
+import { countSubscriberTotals, type FeiraEvent, feiraStatsForStudent, filterInboxEvents } from '../lib/feira'
 import {
   buildR1Schedule,
   buildR2Schedule,
   buildR3Schedule,
   computeElapsedMs,
+  filterCatalogProducts,
   formatDelay,
   productById,
   roundSeedSalt,
-  SCORE_RULE_SUMMARY,
   scoreR1,
   scoreR2,
   scoreR3,
@@ -119,12 +113,16 @@ import {
 } from '../lib/report'
 import {
   fetchMe,
-  fetchSubmission,
+  fireFeiraEvent,
   joinRoom,
   type Player,
   type Room,
   type Submission,
   serverNow,
+  subscribeFeira,
+  unsubscribeFeira,
+  useFeiraEvents,
+  useFeiraSubscriptions,
   useMySubmissions,
   usePlayers,
   useRemaining,
@@ -247,6 +245,13 @@ export function StudentView() {
   if (me === null) return <Join code={code} onJoined={setMe} uid={uid} />
 
   const phase = phaseOf(room.phase)
+  const isResultPhase =
+    room.phase === 'r1_resultado' ||
+    room.phase === 'r2_resultado' ||
+    room.phase === 'r3_resultado' ||
+    room.phase === 'e1_resultado' ||
+    room.phase === 'e2_resultado' ||
+    room.phase === 'e3_resultado'
   const toggleMute = () => {
     const next = !muted
     setMutedState(next)
@@ -273,7 +278,7 @@ export function StudentView() {
           </button>
         </header>
       </div>
-      <main className="student-stage">
+      <main className={isResultPhase ? 'student-stage student-stage-result' : 'student-stage'}>
         {loaded ? (
           <StudentStage
             key={`${uid}:${room.code}:${room.phase}`}
@@ -445,7 +450,7 @@ function useStudentRoundClock(room: Room, durationSec: number, synced: boolean, 
 }
 
 function StudentStage({ ctx }: { ctx: Ctx }) {
-  const { room, me, mine } = ctx
+  const { room, mine } = ctx
   switch (room.phase) {
     case 'abertura':
       return (
@@ -467,56 +472,51 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
       const d = mine.r1 ? round1(mine.r1.payload) : null
       const sc = scoreStudentGame(Object.values(mine), 'r1')
       return (
-        <>
-          <RetroStage kicker="Resultado · Rodada 1 — Ir à loja" title="RODADA 1 · SEU RESULTADO">
+        <div className="student-result-grid student-result-grid-r1">
+          <RetroStage title="SEU RESULTADO" className="student-result-mine">
             {d ? (
               <>
-                <p className="lead">
+                <p className="lead student-result-lead">
                   {d.atraso_ms !== null
-                    ? `Você comprou o Nébula com atraso de ${formatDelay(d.atraso_ms)}.`
-                    : 'Você não conseguiu comprar antes do tempo acabar.'}
+                    ? `Você comprou o Nébula ${formatDelay(d.atraso_ms)} depois que ele chegou à loja.`
+                    : d.esgotado
+                      ? 'Esgotado! Você chegou tarde à loja.'
+                      : 'Você não conseguiu comprar antes do tempo acabar.'}
                 </p>
-                <p>
+                <p className="student-result-meta">
                   Visitas perdidas até lá: <b>{d.visitas}</b>.
                 </p>
               </>
             ) : (
-              <p>Sem envio registrado nesta rodada.</p>
+              <p className="student-result-meta">Sem envio registrado nesta rodada.</p>
             )}
             <StudentScoreBox roundLabel="Rodada 1" roundPoints={sc.r1} totalPoints={sc.total} />
-            <RgFigure
-              src="/img/refactoring-guru/problema-visitar-loja.png"
-              alt="Ilustração do cliente indo e voltando várias vezes à loja"
-              caption="Visitando a loja"
-              className="rg-card-student-thumb"
-            />
-            <RgCredit compact />
           </RetroStage>
           <StudentR1ClassSummary subs={ctx.subs} names={ctx.names} />
-        </>
+        </div>
       )
     }
     case 'r2_resultado': {
       const d = mine.r2 ? round2(mine.r2.payload) : null
       const sc = scoreStudentGame(Object.values(mine), 'r2')
       return (
-        <>
-          <RetroStage kicker="Resultado · Rodada 2 — A loja avisa todo mundo" title="RODADA 2 · SEU RESULTADO">
+        <div className="student-result-grid student-result-grid-r2">
+          <RetroStage title="SEU RESULTADO" className="student-result-mine">
             {d ? (
               <>
-                <p className="lead">
+                <p className="lead student-result-lead">
                   {d.certo
-                    ? `Você comprou o Nébula com atraso de ${formatDelay(d.atraso_ms)}.`
+                    ? `Você comprou o Nébula ${formatDelay(d.atraso_ms)} depois que ele chegou à loja.`
                     : d.comprou
                       ? 'Você clicou em comprar no produto errado!'
                       : 'Você não comprou antes do tempo acabar.'}
                 </p>
-                <p>
+                <p className="student-result-meta">
                   Avisos inúteis recebidos: <b>{d.inuteis}</b>.
                 </p>
               </>
             ) : (
-              <p>Sem envio registrado nesta rodada.</p>
+              <p className="student-result-meta">Sem envio registrado nesta rodada.</p>
             )}
             <StudentScoreBox
               roundLabel="Rodada 2"
@@ -524,22 +524,17 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
               totalPoints={sc.total}
               breakdown={`R1: ${sc.r1 ?? '—'} pts · R2: ${sc.r2 ?? '—'} pts`}
             />
-            <RgFigure
-              src="/img/refactoring-guru/problema-spam.png"
-              alt="Ilustração da loja enviando avisos para todas as casas"
-              caption="Enviando spam"
-              className="rg-card-student-thumb"
-            />
-            <RgCredit compact />
           </RetroStage>
           <StudentR2ClassSummary subs={ctx.subs} names={ctx.names} />
-        </>
+        </div>
       )
     }
     case 'r3_resultado':
       return <Round3ResultAndVote ctx={ctx} />
-    case 'diagnostico':
-      return <TeoriaObserver mode="student" />
+    case 'diagnostico': {
+      const diagFrame: 0 | 1 = room.data.diagnosticoQuadro === 1 ? 1 : 0
+      return <TeoriaObserver mode="student" frame={diagFrame} />
+    }
     case 'objetivo': {
       const guessText = payloadString(mine.palpite?.payload, 'texto')
       const guessFeedback = reviewGuess(guessText)
@@ -577,18 +572,11 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
     case 'encomenda':
       return <ObserverBuilder ctx={ctx} />
     case 'mural':
-      return <MuralAluno room={room} subs={ctx.subs} names={ctx.names} />
+      return <MuralAluno ctx={ctx} />
     case 'podio':
       return <StudentPodium ctx={ctx} />
     case 'relatorio':
-      return (
-        <>
-          <button type="button" className="primary no-print" onClick={() => window.print()}>
-            Imprimir relatório / salvar PDF
-          </button>
-          <StudentReport name={me.name} rows={Object.values(mine)} />
-        </>
-      )
+      return <StudentRelatorio ctx={ctx} />
   }
 }
 
@@ -618,7 +606,6 @@ function StudentScoreBox({
         </div>
       </div>
       {breakdown && <p className="hint student-score-breakdown">{breakdown}</p>}
-      <p className="score-rule">{SCORE_RULE_SUMMARY}</p>
     </div>
   )
 }
@@ -644,7 +631,7 @@ function RetroWinScene({ points }: { points: number }) {
 function Round1Game({ ctx }: { ctx: Ctx }) {
   const { room, me, mine, submit, locked, synced, paused, waiting } = ctx
   const info = RODADAS[0]
-  const durationSec = phaseOf('r1').timer ?? 40
+  const durationSec = phaseOf('r1').timer ?? 60
   const { liveElapsedMs, salt } = useStudentRoundClock(room, durationSec, synced, paused, waiting)
   const schedule = useMemo(() => buildR1Schedule(room.code, salt, durationSec), [room.code, salt, durationSec])
 
@@ -657,23 +644,36 @@ function Round1Game({ ctx }: { ctx: Ctx }) {
   visitasRef.current = visitas
 
   const [bought, setBought] = useState<{ visitas: number; atraso_ms: number } | null>(null)
-  const [pendingPurchase, setPendingPurchase] = useState(false)
+  const [soldOut, setSoldOut] = useState<{ visitas: number } | null>(null)
+  const [doorChecking, setDoorChecking] = useState<'buying' | 'sold_out' | null>(null)
   const { busy, err, send } = useSender(submit)
 
-  const finalResult = (confirmed && confirmed.atraso_ms !== null ? confirmed : null) ?? bought
+  const confirmedBought = confirmed && confirmed.atraso_ms !== null ? confirmed : null
+  const confirmedSoldOut = confirmed && confirmed.atraso_ms === null && confirmed.esgotado ? confirmed : null
+  const showBought = !doorChecking ? (confirmedBought ?? (confirmed ? null : bought)) : null
+  const showSoldOut = !doorChecking && !showBought ? (confirmedSoldOut ?? (confirmed ? null : soldOut)) : null
+  const roundEnded = Boolean(showBought || showSoldOut)
 
-  useAutoSend(locked && !mine.r1 && !bought && !pendingPurchase, room.timer_started_at, () =>
+  useAutoSend(locked && !mine.r1 && !bought && !soldOut && !doorChecking, room.timer_started_at, () =>
     send('r1', { visitas: visitasRef.current, atraso_ms: null }),
   )
 
   const handleDoorEnter = () => {
     const nowElapsed = liveElapsedMs()
-    if (nowElapsed >= schedule.arrivalMs) {
-      const atrasoMs = Math.max(0, Math.round(nowElapsed - schedule.arrivalMs))
-      setPendingPurchase(true)
-      return { arrived: true, atrasoMs }
+    const alreadySoldOut = typeof room.data.esgotaAlvoMs?.r1 === 'number' && room.data.esgotaAlvoMs.r1 <= 0
+    const alreadyArrived = typeof room.data.chegadaAlvoMs?.r1 === 'number' && room.data.chegadaAlvoMs.r1 <= 0
+    if (nowElapsed >= schedule.soldOutMs || alreadySoldOut) {
+      setDoorChecking('sold_out')
+      void send('r1', { visitas: visitasRef.current, atraso_ms: null, esgotado: true })
+      return { status: 'sold_out' as const, atrasoMs: null }
     }
-    return { arrived: false, atrasoMs: null }
+    if (nowElapsed >= schedule.arrivalMs || alreadyArrived) {
+      const atrasoMs = Math.max(0, Math.round(nowElapsed - schedule.arrivalMs))
+      setDoorChecking('buying')
+      void send('r1', { visitas: visitasRef.current, atraso_ms: atrasoMs })
+      return { status: 'arrived' as const, atrasoMs }
+    }
+    return { status: 'early' as const, atrasoMs: null }
   }
 
   const handleVisitMissed = () => {
@@ -683,38 +683,59 @@ function Round1Game({ ctx }: { ctx: Ctx }) {
   }
 
   const handlePurchase = (atraso_ms: number) => {
-    const v = visitasRef.current
-    setBought({ visitas: v, atraso_ms })
-    setPendingPurchase(false)
+    setBought({ visitas: visitasRef.current, atraso_ms })
+    setDoorChecking(null)
     beep('buy')
     buzz(80)
-    void send('r1', { visitas: v, atraso_ms })
+  }
+
+  const handleSoldOut = () => {
+    setSoldOut({ visitas: visitasRef.current })
+    setDoorChecking(null)
   }
 
   return (
     <RetroStage kicker="Jogo · Chegou?" title={info.nome} showHorizon className="r1-map-stage">
-      {finalResult ? (
+      {showBought ? (
         <div className="game-done retro-done">
-          <RetroWinScene points={scoreR1(finalResult)} />
+          <RetroWinScene points={scoreR1(showBought)} />
           <p>
-            Visitas perdidas: <b>{finalResult.visitas}</b> · Atraso: <b>{formatDelay(finalResult.atraso_ms)}</b>
+            Visitas perdidas: <b>{showBought.visitas}</b> · Atraso: <b>{formatDelay(showBought.atraso_ms)}</b>
           </p>
-          <StudentScoreBox
-            roundLabel="Rodada 1"
-            roundPoints={scoreR1(finalResult)}
-            totalPoints={scoreR1(finalResult)}
-          />
+          <StudentScoreBox roundLabel="Rodada 1" roundPoints={scoreR1(showBought)} totalPoints={scoreR1(showBought)} />
           {!mine.r1 && (
-            <button type="button" className="primary" disabled={busy} onClick={() => void send('r1', finalResult)}>
+            <button type="button" className="primary" disabled={busy} onClick={() => void send('r1', showBought)}>
+              {busy ? 'Salvando…' : 'Tentar enviar novamente'}
+            </button>
+          )}
+        </div>
+      ) : showSoldOut ? (
+        <div className="game-done retro-done retro-done-error" role="status">
+          <p className="retro-error-banner">ESGOTOU</p>
+          <h3>Esgotado! Você chegou tarde.</h3>
+          <p>O Console Nébula acabou na loja — sem compra nesta rodada.</p>
+          <p>
+            Visitas perdidas: <b>{showSoldOut.visitas}</b> · Sem compra
+          </p>
+          <StudentScoreBox roundLabel="Rodada 1" roundPoints={0} totalPoints={0} />
+          {!mine.r1 && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void send('r1', { visitas: showSoldOut.visitas, atraso_ms: null, esgotado: true })}
+            >
               {busy ? 'Salvando…' : 'Tentar enviar novamente'}
             </button>
           )}
         </div>
       ) : (
         <>
-          <p className="r1-map-instr">Use as setas ou o direcional para ir até a loja.</p>
+          <p className="r1-map-instr">
+            Use as setas ou o direcional para ir até a loja — o Nébula chega em algum momento e pode esgotar.
+          </p>
           <VilaGame
-            active={!waiting && !paused && !locked && synced && !busy}
+            active={!waiting && !paused && !locked && synced && !doorChecking}
             waiting={waiting}
             paused={paused && !waiting}
             locked={locked}
@@ -722,10 +743,11 @@ function Round1Game({ ctx }: { ctx: Ctx }) {
             onDoorEnter={handleDoorEnter}
             onVisitMissed={handleVisitMissed}
             onPurchase={handlePurchase}
+            onSoldOut={handleSoldOut}
           />
         </>
       )}
-      <Status locked={locked && !finalResult} error={err} />
+      <Status locked={locked && !roundEnded} error={err} />
     </RetroStage>
   )
 }
@@ -972,10 +994,15 @@ function Round3Game({ ctx }: { ctx: Ctx }) {
   )
   const [bought, setBought] = useState<{ assinou: string; atraso_ms: number } | null>(null)
   const [bellFrame, setBellFrame] = useState<0 | 1>(0)
+  const [catalogQuery, setCatalogQuery] = useState('')
   const alertedIdRef = useRef<string | null>(null)
   const { busy, err, send } = useSender(submit)
 
   const finalResult = (confirmed && confirmed.atraso_ms !== null ? confirmed : null) ?? bought
+  const filteredCatalog = useMemo(
+    () => filterCatalogProducts(schedule.catalog, catalogQuery),
+    [schedule.catalog, catalogQuery],
+  )
 
   // Evento do produto assinado, se ele chegou DEPOIS da assinatura (sem desacoplamento de tempo!).
   const subEvent = subState.id ? schedule.events.find((e) => e.product.id === subState.id) : undefined
@@ -1134,7 +1161,7 @@ function Round3Game({ ctx }: { ctx: Ctx }) {
                       <span>{waiting ? ' · Aguardando aviso… (esperando ▶ Iniciar)' : ' · Aguardando aviso…'}</span>
                     </>
                   ) : (
-                    'Escolha um produto no catálogo abaixo (já pode assinar antes do início):'
+                    'Escolha um produto no catálogo (já pode assinar antes do início):'
                   )}
                 </p>
               </div>
@@ -1152,11 +1179,23 @@ function Round3Game({ ctx }: { ctx: Ctx }) {
             <div className="r2-stack-head">
               <span className="r2-stack-title">Catálogo da loja</span>
               <span className="r2-stack-count">
-                {subState.id ? '1 assinatura ativa' : `${schedule.catalog.length} produtos`}
+                {filteredCatalog.length} de {schedule.catalog.length} produtos
+                {subState.id ? ' · 1 assinatura ativa' : ''}
               </span>
             </div>
+            <label className="r3-catalog-search">
+              <span className="sr-only">Buscar produto</span>
+              <input
+                type="search"
+                value={catalogQuery}
+                onChange={(e) => setCatalogQuery(e.target.value)}
+                placeholder="Buscar produto…"
+                autoComplete="off"
+                enterKeyHint="search"
+              />
+            </label>
             <ul className="sub-catalog retro-catalog r3-catalog-list">
-              {schedule.catalog.map((p) => {
+              {filteredCatalog.map((p) => {
                 const active = subState.id === p.id
                 return (
                   <li key={p.id} className={active ? 'sub-active retro-catalog-active' : undefined}>
@@ -1212,12 +1251,20 @@ function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
   const voteFeedback = savedVote ? getVoteFeedback(savedVote.rodada) : null
 
   return (
-    <>
-      <RetroStage kicker="Resultado · Rodada 3 — Assinatura" title="SEU DESEMPENHO NO JOGO">
+    <div className="student-result-grid student-result-grid-r3">
+      <RetroStage title="SEU DESEMPENHO" className="student-result-mine">
         <ul className="report-game-list">
           <li>
             <b>Rodada 1 — Ir à loja:</b>{' '}
-            {d1 ? `${d1.visitas} visitas · atraso ${formatDelay(d1.atraso_ms)} · ${sc.r1} pts` : 'Sem envio'}
+            {d1
+              ? `${d1.visitas} visitas · ${
+                  d1.atraso_ms !== null
+                    ? `atraso ${formatDelay(d1.atraso_ms)}`
+                    : d1.esgotado
+                      ? 'esgotado (chegou tarde)'
+                      : 'não comprou'
+                } · ${sc.r1} pts`
+              : 'Sem envio'}
           </li>
           <li>
             <b>Rodada 2 — A loja avisa todo mundo:</b>{' '}
@@ -1228,7 +1275,7 @@ function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
           <li>
             <b>Rodada 3 — Assinatura:</b>{' '}
             {d3
-              ? `${d3.assinou === TARGET_PRODUCT_ID ? `assinou Nébula · atraso ${formatDelay(d3.atraso_ms)}` : 'não assinou o Nébula'} · ${sc.r3} pts`
+              ? `${d3.assinou === TARGET_PRODUCT_ID ? `assinou Nébula · comprou ${formatDelay(d3.atraso_ms)} após a chegada` : 'não assinou o Nébula'} · ${sc.r3} pts`
               : 'Sem envio'}
           </li>
         </ul>
@@ -1240,7 +1287,7 @@ function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
         />
       </RetroStage>
       <StudentR3ClassCompare subs={subs} names={names} />
-      <Sheet title={VOTO.pergunta}>
+      <Sheet title={VOTO.pergunta} className="student-result-vote">
         <fieldset>
           <legend>Solução escolhida</legend>
           <div className="options">
@@ -1260,7 +1307,7 @@ function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
         <label htmlFor="voto-just">Justificativa (até 280 caracteres)</label>
         <textarea
           id="voto-just"
-          rows={3}
+          rows={2}
           maxLength={280}
           value={answer.justificativa}
           onChange={(e) => setAnswer({ ...answer, justificativa: e.target.value })}
@@ -1285,7 +1332,7 @@ function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
         <Status error={err} />
       </Sheet>
       {mine.voto && <StudentVoteResults subs={subs} names={names} totalPlayers={totalPlayers} />}
-    </>
+    </div>
   )
 }
 
@@ -1411,51 +1458,56 @@ function Station2Form({ ctx }: { ctx: Ctx }) {
   useAutoSend(locked && !mine.e2 && hasAny, room.timer_started_at, () => send('e2', ans))
 
   return (
-    <Sheet title={ESTACAO2.titulo}>
+    <Sheet title={ESTACAO2.titulo} className="e2-student-sheet">
       <PaperCard />
-      <p>{ESTACAO2.enunciado}</p>
-      <fieldset disabled={locked}>
-        <legend>{ESTACAO2.perguntaDimensoes}</legend>
-        <div className="options">
-          {ESTACAO2.opcoes.map((o) => (
-            <label className="opt" key={o.id}>
-              <input
-                type="checkbox"
-                checked={ans.dimensoes.includes(o.id)}
-                onChange={() => setAns({ ...ans, dimensoes: toggleOption(ans.dimensoes, o.id) })}
-              />
-              {o.nome}
-            </label>
-          ))}
+      <p className="e2-student-enunciado">{ESTACAO2.enunciado}</p>
+      <div className="e2-student-layout">
+        <ArticleExcerpt />
+        <div className="e2-student-questions">
+          <fieldset disabled={locked}>
+            <legend>{ESTACAO2.perguntaDimensoes}</legend>
+            <div className="options">
+              {ESTACAO2.opcoes.map((o) => (
+                <label className="opt" key={o.id}>
+                  <input
+                    type="checkbox"
+                    checked={ans.dimensoes.includes(o.id)}
+                    onChange={() => setAns({ ...ans, dimensoes: toggleOption(ans.dimensoes, o.id) })}
+                  />
+                  {o.nome}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset disabled={locked}>
+            <legend>{ESTACAO2.perguntaRodada3}</legend>
+            <div className="options">
+              {ESTACAO2.opcoes.map((o) => (
+                <label className="opt" key={o.id}>
+                  <input
+                    type="checkbox"
+                    checked={ans.rodada3.includes(o.id)}
+                    onChange={() => setAns({ ...ans, rodada3: toggleOption(ans.rodada3, o.id) })}
+                  />
+                  {o.nome}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label htmlFor="e2-just">Justificativa curta (até 280 caracteres)</label>
+          <textarea
+            id="e2-just"
+            rows={2}
+            maxLength={280}
+            disabled={locked}
+            value={ans.justificativa}
+            onChange={(e) => setAns({ ...ans, justificativa: e.target.value })}
+            placeholder="Explique por que alguma dimensão foi ou não garantida na rodada 3."
+          />
+          <SendButton sent={!!mine.e2} busy={busy} disabled={locked || !readyManual} onClick={() => send('e2', ans)} />
+          <Status locked={locked} error={err} />
         </div>
-      </fieldset>
-      <fieldset disabled={locked}>
-        <legend>{ESTACAO2.perguntaRodada3}</legend>
-        <div className="options">
-          {ESTACAO2.opcoes.map((o) => (
-            <label className="opt" key={o.id}>
-              <input
-                type="checkbox"
-                checked={ans.rodada3.includes(o.id)}
-                onChange={() => setAns({ ...ans, rodada3: toggleOption(ans.rodada3, o.id) })}
-              />
-              {o.nome}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <label htmlFor="e2-just">Justificativa curta (até 280 caracteres)</label>
-      <textarea
-        id="e2-just"
-        rows={3}
-        maxLength={280}
-        disabled={locked}
-        value={ans.justificativa}
-        onChange={(e) => setAns({ ...ans, justificativa: e.target.value })}
-        placeholder="Explique por que alguma dimensão foi ou não garantida na rodada 3."
-      />
-      <SendButton sent={!!mine.e2} busy={busy} disabled={locked || !readyManual} onClick={() => send('e2', ans)} />
-      <Status locked={locked} error={err} />
+      </div>
     </Sheet>
   )
 }
@@ -1469,7 +1521,7 @@ function Station3Form({ ctx }: { ctx: Ctx }) {
   useAutoSend(locked && !mine.e3 && !!ans.escolha, room.timer_started_at, () => send('e3', ans))
 
   return (
-    <Sheet title={ESTACAO3.titulo}>
+    <Sheet title={ESTACAO3.titulo} className="e3-student-sheet">
       <StationPrompt id="e3" />
       <fieldset disabled={locked}>
         <legend>Sua escolha</legend>
@@ -1517,8 +1569,8 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
     const pts = sub ? scoreE1Points(sub.payload) : 0
     const accumulated = scoreStudentLesson(myRows, 'e1').total
     return (
-      <>
-        <Sheet title={ESTACAO1.titulo}>
+      <div className="student-result-grid student-result-grid-e1">
+        <Sheet title={ESTACAO1.titulo} className="student-result-mine">
           <div className="station-score-banner">
             <strong className="station-score-pts">+{pts} pts</strong>
             <span className="station-score-total">
@@ -1557,7 +1609,7 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
           <p>{ESTACAO1.explicacao}</p>
         </Sheet>
         <StudentStationClassSummary phase="e1_resultado" subs={subs} names={names} />
-      </>
+      </div>
     )
   }
 
@@ -1567,8 +1619,8 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
     const pts = sub ? scoreE2Points(sub.payload) : 0
     const accumulated = scoreStudentLesson(myRows, 'e2').total
     return (
-      <>
-        <Sheet title={ESTACAO2.titulo}>
+      <div className="student-result-grid student-result-grid-e2">
+        <Sheet title={ESTACAO2.titulo} className="student-result-mine">
           <div className="station-score-banner">
             <strong className="station-score-pts">+{pts} pts</strong>
             <span className="station-score-total">
@@ -1588,7 +1640,7 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
           </p>
         </Sheet>
         <StudentStationClassSummary phase="e2_resultado" subs={subs} names={names} />
-      </>
+      </div>
     )
   }
 
@@ -1597,8 +1649,8 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
   const pts = sub ? scoreE3Points(sub.payload) : 0
   const accumulated = scoreStudentLesson(myRows, 'e3').total
   return (
-    <>
-      <Sheet title={ESTACAO3.titulo}>
+    <div className="student-result-grid student-result-grid-e3">
+      <Sheet title={ESTACAO3.titulo} className="student-result-mine">
         <div className="station-score-banner">
           <strong className="station-score-pts">+{pts} pts</strong>
           <span className="station-score-total">
@@ -1612,7 +1664,7 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
         </p>
       </Sheet>
       <StudentStationClassSummary phase="e3_resultado" subs={subs} names={names} />
-    </>
+    </div>
   )
 }
 
@@ -1766,105 +1818,236 @@ function ObserverBuilder({ ctx }: { ctx: Ctx }) {
   )
 }
 
-function MuralPublishedList({
-  items,
-  selectedId,
-}: {
-  items: readonly PublishedOrderItem[]
-  selectedId: string | null
-}) {
-  if (items.length === 0) {
-    return <p className="hint">Nenhum modelo publicado ainda.</p>
-  }
+function StudentRelatorio({ ctx }: { ctx: Ctx }) {
+  const { me, mine, room } = ctx
+  const subscriptions = useFeiraSubscriptions(room.code, true)
+  const events = useFeiraEvents(room.code, true)
+  const feira = feiraStatsForStudent(me.user_id, subscriptions, events)
   return (
-    <ul className="student-mural-list" aria-live="polite">
-      {items.map((item) => {
-        const active = item.id === selectedId
-        return (
-          <li
-            key={item.id}
-            className={active ? 'student-mural-item student-mural-item-active' : 'student-mural-item'}
-            aria-current={active ? 'true' : undefined}
-          >
-            <div className="student-mural-item-head">
-              <b>{item.author}</b>
-              {active && <span className="student-mural-badge">Em destaque</span>}
-            </div>
-            <span className="student-mural-scenario">{item.order.cenario}</span>
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <button type="button" className="primary no-print" onClick={() => window.print()}>
+        Imprimir relatório / salvar PDF
+      </button>
+      <StudentReport name={me.name} rows={Object.values(mine)} feira={feira} />
+    </>
   )
 }
 
-function MuralAluno({ room, subs, names }: { room: Room; subs: Submission[]; names: Map<string, string> }) {
-  const focus = room.data.mural
-  const focusedId = useRef(focus?.id)
-  focusedId.current = focus?.id
-  const [fallbackSub, setFallbackSub] = useState<Submission | null>(null)
+function MuralAluno({ ctx }: { ctx: Ctx }) {
+  const { room, me, mine, subs, names } = ctx
+  if (room.data.mural?.revealPlatform) return <PlatformReveal />
+  return <FeiraAluno room={room} me={me} mine={mine} subs={subs} names={names} />
+}
+
+function FeiraAluno({
+  room,
+  me,
+  mine,
+  subs,
+  names,
+}: {
+  room: Room
+  me: Player
+  mine: Record<string, Submission>
+  subs: Submission[]
+  names: Map<string, string>
+}) {
   const published = listPublishedOrders(subs, names)
-  const selectedFromList = focus?.id ? published.find((item) => item.id === focus.id) : undefined
+  const myOrder = mine.encomenda ? orderPayload(mine.encomenda.payload) : null
+  const subscriptions = useFeiraSubscriptions(room.code, true)
+  const events = useFeiraEvents(room.code, true)
+  const totals = useMemo(() => countSubscriberTotals(subscriptions), [subscriptions])
+  const mySubscribed = useMemo(
+    () => new Set(subscriptions.filter((s) => s.subscriber_id === me.user_id).map((s) => s.publisher_id)),
+    [subscriptions, me.user_id],
+  )
+  const inbox = useMemo(() => filterInboxEvents(events, me.user_id, subscriptions), [events, me.user_id, subscriptions])
+  const others = published.filter((p) => p.userId !== me.user_id)
+  const [query, setQuery] = useState('')
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [fireCooldownUntil, setFireCooldownUntil] = useState(0)
+  const [lastDelivered, setLastDelivered] = useState<number | null>(null)
+  const [toast, setToast] = useState<{ id: string; text: string } | null>(null)
+  const [err, setErr] = useState('')
+  const seenInbox = useRef(new Set<string>())
+  const [, tick] = useState(0)
 
   useEffect(() => {
-    let active = true
-    const id = focus?.id
-    if (id && !selectedFromList) {
-      fetchSubmission(id)
-        .then((next) => {
-          if (active && focusedId.current === id) setFallbackSub(next)
-        })
-        .catch(() => {
-          /* mantém o último envio válido */
-        })
+    const id = setInterval(() => tick((n) => n + 1), 400)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    for (const e of inbox) {
+      if (seenInbox.current.has(e.id)) continue
+      seenInbox.current.add(e.id)
+      const pubName = names.get(e.publisher_id) ?? 'Cliente'
+      const pubLabel = published.find((p) => p.userId === e.publisher_id)?.order.publicadora ?? 'Publicadora'
+      const text = `📩 ${pubLabel} (${pubName}): ${e.evento}`
+      setToast({ id: e.id, text })
+      beep('plim')
     }
-    return () => {
-      active = false
+  }, [inbox, names, published])
+
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(null), 3200)
+    return () => clearTimeout(id)
+  }, [toast])
+
+  const filteredOthers =
+    others.length > 8 && query.trim()
+      ? others.filter((o) => {
+          const q = query.trim().toLowerCase()
+          return (
+            o.author.toLowerCase().includes(q) ||
+            o.order.cenario.toLowerCase().includes(q) ||
+            o.order.publicadora.toLowerCase().includes(q) ||
+            o.order.evento.toLowerCase().includes(q)
+          )
+        })
+      : others
+
+  const cooling = Date.now() < fireCooldownUntil
+  const mySubscribers = totals.get(me.user_id) ?? 0
+
+  const toggleSub = async (publisherId: string) => {
+    setErr('')
+    setBusyId(publisherId)
+    try {
+      if (mySubscribed.has(publisherId)) await unsubscribeFeira(room.code, publisherId)
+      else await subscribeFeira(room.code, publisherId)
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusyId(null)
     }
-  }, [focus?.id, selectedFromList])
+  }
 
-  if (focus?.revealPlatform) return <PlatformReveal />
-
-  const selected: PublishedOrderItem | null =
-    selectedFromList ??
-    (fallbackSub && fallbackSub.id === focus?.id
-      ? {
-          id: fallbackSub.id,
-          userId: fallbackSub.user_id,
-          author: names.get(fallbackSub.user_id) ?? 'Cliente',
-          order: orderPayload(fallbackSub.payload),
-        }
-      : null)
-
-  if (!focus?.id || !selected) {
-    return (
-      <Sheet kicker="Mural da turma" title={`Modelos publicados (${published.length})`} className="student-class-sheet">
-        <p className="hint">O professor vai escolher um modelo Observer da turma para destacar aqui.</p>
-        <MuralPublishedList items={published} selectedId={null} />
-      </Sheet>
-    )
+  const fire = async () => {
+    if (!myOrder || cooling) return
+    setErr('')
+    setBusyId('fire')
+    try {
+      await fireFeiraEvent(room.code, myOrder.evento)
+      setLastDelivered(mySubscribers)
+      setFireCooldownUntil(Date.now() + 3000)
+      beep('alert')
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
   }
 
   return (
-    <>
-      <Sheet kicker={`Modelo em destaque · ${selected.author}`} title={selected.order.cenario}>
-        <div className="chips mural-roles">
-          <span className="chip">
-            <b>Publicadora:</b> {selected.order.publicadora}
-          </span>
-          <span className="chip">
-            <b>Evento:</b> {selected.order.evento}
-          </span>
-          <span className="chip">
-            <b>Assinantes:</b> {selected.order.assinantes.join(', ')}
-          </span>
+    <div className="feira-student">
+      {toast && (
+        <div className="feira-toast" role="status" aria-live="assertive">
+          {toast.text}
         </div>
-        <Code>{generateObserverSkeleton(selected.order)}</Code>
+      )}
+
+      {!myOrder && (
+        <p className="hint feira-warn">Você ainda não publicou a encomenda — pode assinar colegas, mas não dispara.</p>
+      )}
+
+      {myOrder && (
+        <Sheet kicker="Feira de Observers" title="Seu Observer" className="feira-own-sheet">
+          <div className="chips mural-roles">
+            <span className="chip">
+              <b>Publicadora:</b> {myOrder.publicadora}
+            </span>
+            <span className="chip">
+              <b>Evento:</b> {myOrder.evento}
+            </span>
+            <span className="chip">
+              <b>{mySubscribers}</b> {mySubscribers === 1 ? 'assinante' : 'assinantes'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="primary feira-fire-btn"
+            disabled={cooling || busyId === 'fire'}
+            onClick={() => void fire()}
+          >
+            {cooling && lastDelivered !== null
+              ? `Entregue a ${lastDelivered} ${lastDelivered === 1 ? 'assinante' : 'assinantes'}`
+              : `📣 Disparar: ${myOrder.evento}!`}
+          </button>
+        </Sheet>
+      )}
+
+      <Sheet kicker="Turma" title="Observers da turma" className="feira-list-sheet student-class-sheet">
+        {others.length > 8 && (
+          <label className="feira-search">
+            Buscar
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="nome, cenário, publicadora…"
+            />
+          </label>
+        )}
+        {filteredOthers.length === 0 ? (
+          <p className="hint">Nenhum outro modelo publicado ainda.</p>
+        ) : (
+          <ul className="feira-observers-list">
+            {filteredOthers.map((item) => {
+              const signed = mySubscribed.has(item.userId)
+              const n = totals.get(item.userId) ?? 0
+              return (
+                <li key={item.id} className="feira-observer-item">
+                  <div>
+                    <b>{item.author}</b>
+                    <span className="feira-observer-scenario">{item.order.cenario}</span>
+                    <small>
+                      {item.order.publicadora} → {item.order.evento} · {n} assinante{n === 1 ? '' : 's'}
+                    </small>
+                  </div>
+                  <button
+                    type="button"
+                    className={signed ? undefined : 'primary'}
+                    disabled={busyId === item.userId}
+                    onClick={() => void toggleSub(item.userId)}
+                  >
+                    {signed ? 'Cancelar assinatura' : 'Assinar'}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </Sheet>
-      <Sheet kicker="Turma" title={`Modelos publicados (${published.length})`} className="student-class-sheet">
-        <MuralPublishedList items={published} selectedId={selected.id} />
+
+      <Sheet title="Caixa de entrada" className="feira-inbox-sheet student-class-sheet">
+        {inbox.length === 0 ? (
+          <p className="hint">Nenhuma notificação ainda — assine um Observer e espere um disparo.</p>
+        ) : (
+          <ul className="feira-inbox-list" aria-live="polite">
+            {[...inbox].reverse().map((e: FeiraEvent) => {
+              const pubName = names.get(e.publisher_id) ?? 'Cliente'
+              const pubLabel = published.find((p) => p.userId === e.publisher_id)?.order.publicadora ?? 'Publicadora'
+              return (
+                <li key={e.id}>
+                  📩 {pubLabel} ({pubName}): {e.evento}
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </Sheet>
-    </>
+
+      <p className="feira-lesson">
+        Só quem assinou recebeu — sem viagens e sem spam. Isso é o Observer que você criou.
+      </p>
+      {err && (
+        <p role="alert" className="note-red">
+          {err}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -1932,7 +2115,6 @@ function StudentPodium({ ctx }: { ctx: Ctx }) {
             </li>
           </ul>
           <p className="hint student-score-breakdown">{formatLessonBreakdown(myScore)}</p>
-          <p className="score-rule">{SCORE_RULE_SUMMARY}</p>
         </div>
       </RetroStage>
       {lessonScores.loaded && board.length > 0 && (

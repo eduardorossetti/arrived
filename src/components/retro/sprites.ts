@@ -324,7 +324,7 @@ export const ENVELOPE_PALETTE: Record<string, string> = {
 
 export const ENVELOPE_8X6: readonly string[] = ['kkkkkkkk', 'kswwwwsk', 'kwkwwkwk', 'kwwkkwwk', 'kwwwwwwk', 'kkkkkkkk']
 
-/* ---------- Mini-ícones originais 10×10 px dos 6 produtos da Rodada 3 ---------- */
+/* ---------- Mini-ícones 10×10 px dos 6 produtos das casas da Rodada 3 (demais usam genérico) ---------- */
 
 export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
   /** Console Nébula em miniatura: gabinete com visor de nebulosa roxa/ciano. */

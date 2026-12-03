@@ -70,7 +70,7 @@ export function RoundCompareChart({
         footnote={`Erros na R2: ${r2Errors} · R3 filtra o ruído`}
       />
       <PixelMetricCard
-        title="Atraso médio"
+        title="Tempo até comprar"
         bars={[
           { round: 'R1', tone: 'r1', value: atrasoMs.r1, label: formatDelay(atrasoMs.r1) },
           { round: 'R2', tone: 'r2', value: atrasoMs.r2, label: formatDelay(atrasoMs.r2) },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildR2Schedule, buildR3Schedule, R3_PRODUCT_IDS, TARGET_PRODUCT_ID } from './game'
+import { buildR2Schedule, buildR3Schedule, R3_ARRIVAL_PRODUCT_IDS, TARGET_PRODUCT_ID } from './game'
 import {
   arcPosition,
   assignR3NeighborSubscriptions,
@@ -177,11 +177,11 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
 })
 
 describe('vilaR2.ts — Rodada 3 ("Assinatura") na mesma vila 15×10', () => {
-  it('atribui de forma determinística os 5 produtos não-Nébula do catálogo às 5 casas vizinhas', () => {
+  it('atribui de forma determinística os 5 produtos não-Nébula do mapa às 5 casas vizinhas', () => {
     const s1 = buildR3Schedule('SALA3', 'seed-r3', 40)
     const s2 = buildR3Schedule('SALA3', 'seed-r3', 40)
-    const subs1 = assignR3NeighborSubscriptions(s1.catalog)
-    const subs2 = assignR3NeighborSubscriptions(s2.catalog)
+    const subs1 = assignR3NeighborSubscriptions(s1.houseCatalog)
+    const subs2 = assignR3NeighborSubscriptions(s2.houseCatalog)
 
     expect(subs1).toEqual(subs2)
     expect(subs1).toHaveLength(5)
@@ -190,14 +190,15 @@ describe('vilaR2.ts — Rodada 3 ("Assinatura") na mesma vila 15×10', () => {
     expect(new Set(subs1.map((entry) => entry.product.id)).size).toBe(5)
     expect(subs1.some((entry) => entry.product.id === TARGET_PRODUCT_ID)).toBe(false)
 
-    const expectedIds = s1.catalog.filter((p) => p.id !== TARGET_PRODUCT_ID).map((p) => p.id)
+    const expectedIds = s1.houseCatalog.filter((p) => p.id !== TARGET_PRODUCT_ID).map((p) => p.id)
     expect(subs1.map((entry) => entry.product.id)).toEqual(expectedIds)
-    expect(expectedIds).toHaveLength(R3_PRODUCT_IDS.length - 1)
+    expect(expectedIds).toHaveLength(R3_ARRIVAL_PRODUCT_IDS.length - 1)
+    expect(s1.catalog.length).toBeGreaterThan(s1.houseCatalog.length)
   })
 
   it('envia envelope apenas para as casas assinantes de cada produto (respeitando instante da assinatura)', () => {
     const schedule = buildR3Schedule('SALA3', 'seed-r3', 40)
-    const neighborSubs = assignR3NeighborSubscriptions(schedule.catalog)
+    const neighborSubs = assignR3NeighborSubscriptions(schedule.houseCatalog)
     const nebulaEv = schedule.events.find((e) => e.product.id === TARGET_PRODUCT_ID)!
     const otherEv = schedule.events.find((e) => e.product.id !== TARGET_PRODUCT_ID)!
     const expectedNeighbor = neighborSubs.find((n) => n.product.id === otherEv.product.id)!
@@ -229,7 +230,7 @@ describe('vilaR2.ts — Rodada 3 ("Assinatura") na mesma vila 15×10', () => {
   it('anima 1 envelope dirigido por chegada com balão "OBA!" só na vizinha certa e sem acionar caixa do jogador', () => {
     const schedule = buildR3Schedule('SALA3', 'seed-r3', 40)
     const otherEv = schedule.events.find((e) => e.product.id !== TARGET_PRODUCT_ID)!
-    const neighborSubs = assignR3NeighborSubscriptions(schedule.catalog)
+    const neighborSubs = assignR3NeighborSubscriptions(schedule.houseCatalog)
     const expectedNeighbor = neighborSubs.find((n) => n.product.id === otherEv.product.id)!
     const playerSub = { id: TARGET_PRODUCT_ID, atMs: 0 }
 

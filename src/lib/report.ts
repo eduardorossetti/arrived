@@ -180,7 +180,7 @@ export function studentReport(rows: ReportRow[]) {
 
   const gameParts = [
     r1
-      ? `R1: ${r1.visitas} ${r1.visitas === 1 ? 'visita' : 'visitas'}, ${r1.atraso_ms !== null ? `atraso ${formatDelay(r1.atraso_ms)}` : 'não comprou'} (${gameScore.r1} pts)`
+      ? `R1: ${r1.visitas} ${r1.visitas === 1 ? 'visita' : 'visitas'}, ${r1.atraso_ms !== null ? `atraso ${formatDelay(r1.atraso_ms)}` : r1.esgotado ? 'esgotado (chegou tarde)' : 'não comprou'} (${gameScore.r1} pts)`
       : '',
     r2
       ? `R2: ${r2.inuteis} ${r2.inuteis === 1 ? 'aviso inútil' : 'avisos inúteis'}, ${r2.certo ? `atraso ${formatDelay(r2.atraso_ms)}` : r2.comprou ? 'comprou errado' : 'não comprou'} (${gameScore.r2} pts)`

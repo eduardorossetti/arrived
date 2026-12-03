@@ -1,4 +1,3 @@
-import { SCORE_RULE_SUMMARY } from '../../lib/game'
 import { formatLessonBreakdown, type LessonLeaderboardEntry } from '../../lib/report'
 import { PixelSprite } from './PixelSprite'
 import { ESTRELA, SPRITE_PALETTE, TROFEU } from './sprites'
@@ -73,7 +72,6 @@ export function ArcadeScore({
           })}
         </ol>
       )}
-      <p className="score-rule">{SCORE_RULE_SUMMARY}</p>
     </div>
   )
 }

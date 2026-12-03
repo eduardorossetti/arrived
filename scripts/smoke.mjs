@@ -153,14 +153,14 @@ check(
       .from('rooms')
       .update({
         phase: 'r1',
-        timer_seconds: 40,
+        timer_seconds: 60,
         timer_started_at: waitingIso,
         timer_paused_at: waitingIso,
-        data: { seed: waitingIso, chegadaAlvoMs: { r1: 500 } },
+        data: { seed: waitingIso, chegadaAlvoMs: { r1: 500 }, esgotaAlvoMs: { r1: 15000 } },
       })
       .eq('code', code)
   ).error,
-  'professor entra em r1 aguardando ▶ Iniciar com chegadaAlvoMs',
+  'professor entra em r1 aguardando ▶ Iniciar com chegadaAlvoMs e esgotaAlvoMs',
 )
 await waitFor(() => students.every((s) => s.seen.includes('r1')))
 for (const s of students) check(s.seen.includes('r1'), `${s.name} recebeu a fase r1 em tempo real`)
@@ -187,7 +187,7 @@ check(
 )
 const { data: room } = await host.from('rooms').select('*').eq('code', code).single()
 check(
-  room.timer_seconds === 40 && Math.abs(new Date(room.timer_started_at).getTime() - t0) < 5000,
+  room.timer_seconds === 60 && Math.abs(new Date(room.timer_started_at).getTime() - t0) < 5000,
   'timer carimbado pelo servidor',
 )
 
@@ -307,6 +307,96 @@ const sameRoomSubs = await students[0].c.from('submissions').select('*').eq('roo
 check(sameRoomPlayers.data?.length === 3, 'aluno da sala A lê os 3 players da própria sala')
 check(sameRoomSubs.data?.length === 3, 'aluno da sala A lê os envios da própria sala')
 
+// Na r1: compra antes da chegada e depois do esgotado são neutralizadas no servidor
+const hostWin = mk()
+await hostWin.auth.signInAnonymously()
+const winCode = randCode('W')
+await hostWin.from('rooms').insert({ code: winCode })
+const earlyClient = mk()
+await earlyClient.auth.signInAnonymously()
+const lateClient = mk()
+await lateClient.auth.signInAnonymously()
+const earlyFlagClient = mk()
+await earlyFlagClient.auth.signInAnonymously()
+await earlyClient.from('players').insert({ room_code: winCode, name: 'Antes' })
+await lateClient.from('players').insert({ room_code: winCode, name: 'Depois' })
+await earlyFlagClient.from('players').insert({ room_code: winCode, name: 'FalsoEsgotado' })
+
+const r1StartIso = new Date().toISOString()
+await hostWin
+  .from('rooms')
+  .update({
+    phase: 'r1',
+    timer_seconds: 60,
+    timer_started_at: r1StartIso,
+    timer_paused_at: null,
+    data: { seed: r1StartIso, chegadaAlvoMs: { r1: 20000 }, esgotaAlvoMs: { r1: 30000 } },
+  })
+  .eq('code', winCode)
+const earlyR1 = await earlyClient
+  .from('submissions')
+  .upsert(
+    { room_code: winCode, step: 'r1', payload: { visitas: 0, atraso_ms: 0 } },
+    { onConflict: 'room_code,user_id,step' },
+  )
+  .select()
+  .single()
+check(
+  !earlyR1.error && earlyR1.data.payload.atraso_ms === null,
+  'compra na r1 antes de chegadaAlvoMs é neutralizada (atraso_ms null)',
+)
+const spoofSoldOutR1 = await earlyFlagClient
+  .from('submissions')
+  .upsert(
+    { room_code: winCode, step: 'r1', payload: { visitas: 1, atraso_ms: null, esgotado: true } },
+    { onConflict: 'room_code,user_id,step' },
+  )
+  .select()
+  .single()
+check(
+  !spoofSoldOutR1.error && spoofSoldOutR1.data.payload.esgotado === false,
+  'esgotado: true enviado antes de esgotaAlvoMs é neutralizado para false',
+)
+
+const r1SoldIso = new Date().toISOString()
+await hostWin
+  .from('rooms')
+  .update({
+    phase: 'r1',
+    timer_seconds: 60,
+    timer_started_at: r1SoldIso,
+    timer_paused_at: null,
+    data: { seed: r1SoldIso, chegadaAlvoMs: { r1: 100 }, esgotaAlvoMs: { r1: 300 } },
+  })
+  .eq('code', winCode)
+await sleep(950)
+const lateSoldOutR1 = await lateClient
+  .from('submissions')
+  .upsert(
+    { room_code: winCode, step: 'r1', payload: { visitas: 2, atraso_ms: 0 } },
+    { onConflict: 'room_code,user_id,step' },
+  )
+  .select()
+  .single()
+check(
+  !lateSoldOutR1.error && lateSoldOutR1.data.payload.atraso_ms === null && lateSoldOutR1.data.payload.esgotado === true,
+  'compra na r1 depois de esgotaAlvoMs + 500 ms é neutralizada (atraso_ms null, esgotado true)',
+)
+const legitSoldOutR1 = await earlyClient
+  .from('submissions')
+  .upsert(
+    { room_code: winCode, step: 'r1', payload: { visitas: 1, atraso_ms: null, esgotado: true } },
+    { onConflict: 'room_code,user_id,step' },
+  )
+  .select()
+  .single()
+check(
+  !legitSoldOutR1.error &&
+    legitSoldOutR1.data.payload.atraso_ms === null &&
+    legitSoldOutR1.data.payload.esgotado === true,
+  'envio legítimo com esgotado: true após esgotaAlvoMs é preservado',
+)
+
 // Compra antes da chegada (chegadaAlvoMs no futuro) é rejeitada (atraso_ms := null)
 const nowFuture = new Date().toISOString()
 await host
@@ -400,10 +490,14 @@ for (const [step, payload] of Object.entries(valid)) {
   if (step === 'r1' || step === 'r2' || step === 'r3') {
     const startIso = new Date().toISOString()
     await enterPhase(targetPhase, {
-      timer_seconds: 40,
+      timer_seconds: step === 'r1' ? 60 : 40,
       timer_started_at: startIso,
       timer_paused_at: null,
-      data: { seed: startIso, chegadaAlvoMs: { [step]: 200 } },
+      data: {
+        seed: startIso,
+        chegadaAlvoMs: { [step]: 200 },
+        ...(step === 'r1' ? { esgotaAlvoMs: { r1: 15000 } } : {}),
+      },
     })
     await sleep(700)
   } else {
@@ -490,6 +584,132 @@ for (const [i, [step, payload]] of invalid.entries()) {
   const result = await upsert(step, payload)
   check(['23514', '23502'].includes(result.error?.code), `banco recusa payload/step inválido ${i + 1} (${step})`)
 }
+
+// ---------- Feira de Observers (fase mural) ----------
+const encomendaBia = {
+  cenario: 'Alerta de chuva no campus',
+  publicadora: 'EstacaoMeteo',
+  evento: 'vai_chover',
+  assinantes: ['AppAluno', 'Painel'],
+}
+const encomendaCaio = {
+  cenario: 'Fila do RU',
+  publicadora: 'SensorRU',
+  evento: 'fila_curta',
+  assinantes: ['AppAluno'],
+}
+await enterPhase('encomenda', { timer_seconds: null, timer_started_at: null, timer_paused_at: null, data: {} })
+check(!(await upsert('encomenda', encomendaBia, students[1])).error, 'Bia publica encomenda para a Feira')
+check(!(await upsert('encomenda', encomendaCaio, students[2])).error, 'Caio publica encomenda para a Feira')
+
+await enterPhase('mural', { timer_seconds: null, timer_started_at: null, timer_paused_at: null, data: {} })
+
+const anaEventsSeen = []
+const biaEventsSeen = []
+await subscribe(
+  students[0].c,
+  `feira:ana:${code}`,
+  { event: 'INSERT', schema: 'public', table: 'feira_events', filter: `room_code=eq.${code}` },
+  (p) => anaEventsSeen.push(p.new),
+)
+await subscribe(
+  students[1].c,
+  `feira:bia:${code}`,
+  { event: 'INSERT', schema: 'public', table: 'feira_events', filter: `room_code=eq.${code}` },
+  (p) => biaEventsSeen.push(p.new),
+)
+
+check(
+  !(await students[0].c.from('feira_subscriptions').insert({ room_code: code, publisher_id: students[1].uid })).error,
+  'Ana assina o Observer da Bia',
+)
+check(
+  !(await students[1].c.from('feira_subscriptions').insert({ room_code: code, publisher_id: students[0].uid })).error,
+  'Bia assina o Observer da Ana',
+)
+
+const forgeSub = await students[0].c.from('feira_subscriptions').insert({
+  room_code: code,
+  subscriber_id: students[1].uid,
+  publisher_id: students[2].uid,
+})
+check(Boolean(forgeSub.error), 'aluno não consegue criar assinatura em nome de outro')
+
+const fire1 = await students[0].c
+  .from('feira_events')
+  .insert({ room_code: code, evento: valid.encomenda.evento })
+  .select()
+  .single()
+check(!fire1.error, 'Ana dispara o próprio evento na Feira')
+check(
+  await waitFor(() => biaEventsSeen.some((e) => e.id === fire1.data?.id)),
+  'Bia recebe o disparo da Ana via Realtime',
+)
+
+const { data: subsAna } = await students[1].c
+  .from('feira_subscriptions')
+  .select('*')
+  .eq('room_code', code)
+  .eq('subscriber_id', students[1].uid)
+  .eq('publisher_id', students[0].uid)
+check((subsAna?.length ?? 0) === 1, 'assinatura Bia→Ana existe no momento do disparo')
+
+check(
+  !(
+    await students[1].c
+      .from('feira_subscriptions')
+      .delete()
+      .eq('room_code', code)
+      .eq('subscriber_id', students[1].uid)
+      .eq('publisher_id', students[0].uid)
+  ).error,
+  'Bia cancela assinatura da Ana',
+)
+
+await sleep(3100)
+const fire2 = await students[0].c
+  .from('feira_events')
+  .insert({ room_code: code, evento: valid.encomenda.evento })
+  .select()
+  .single()
+check(!fire2.error, 'Ana dispara de novo após o intervalo de 3 s')
+
+const { data: subsAfterCancel } = await students[1].c
+  .from('feira_subscriptions')
+  .select('*')
+  .eq('room_code', code)
+  .eq('subscriber_id', students[1].uid)
+  .eq('publisher_id', students[0].uid)
+check((subsAfterCancel?.length ?? 0) === 0, 'assinante que cancelou não está mais na lista (não recebe na UI)')
+
+const wrongEvent = await students[0].c
+  .from('feira_events')
+  .insert({ room_code: code, evento: 'evento_inventado' })
+  .select()
+  .single()
+check(Boolean(wrongEvent.error), 'disparo com evento diferente da encomenda é recusado')
+
+const tooFast = await students[0].c
+  .from('feira_events')
+  .insert({ room_code: code, evento: valid.encomenda.evento })
+  .select()
+  .single()
+check(Boolean(tooFast.error), 'disparo em sequência < 3 s é recusado')
+
+await enterPhase('podio', { timer_seconds: null, timer_started_at: null, timer_paused_at: null, data: {} })
+const outsideMural = await students[0].c
+  .from('feira_events')
+  .insert({ room_code: code, evento: valid.encomenda.evento })
+  .select()
+  .single()
+check(Boolean(outsideMural.error), 'disparo fora da fase mural é recusado')
+
+const outsideSub = await students[0].c
+  .from('feira_subscriptions')
+  .insert({ room_code: code, publisher_id: students[2].uid })
+check(Boolean(outsideSub.error), 'assinatura fora da fase mural é recusada')
+
+await enterPhase('mural', { timer_seconds: null, timer_started_at: null, timer_paused_at: null, data: {} })
 
 // Fases válidas (todas as 21 fases) e inválidas
 const invalidPhase = await host.from('rooms').update({ phase: 'fase_invalida' }).eq('code', code)

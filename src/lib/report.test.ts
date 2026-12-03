@@ -322,4 +322,8 @@ it('inclui feedback formativo de voto, palpite, erros da E1 e encomenda no relat
   expect(empty.guessFeedback).toBeNull()
   expect(empty.orderReview).toEqual([])
   expect(empty.bloom.every((b) => b.notes.length === 0)).toBe(true)
+
+  const soldOutR1 = studentReport([s('r1', { visitas: 2, atraso_ms: null, esgotado: true })])
+  expect(soldOutR1.gameScore.r1).toBe(0)
+  expect(soldOutR1.bloom[1].text).toContain('esgotado')
 })

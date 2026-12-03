@@ -26,7 +26,7 @@ import {
   VILA_WIDTH,
 } from '../../lib/vila'
 import { DialogBox } from './DialogBox'
-import { beep, prefersReducedMotion, unlockAudio } from './fx'
+import { beep, buzz, prefersReducedMotion, unlockAudio } from './fx'
 import { PixelSprite } from './PixelSprite'
 import { HEROI_FRAMES, HEROI_PALETTE, SHOP_ARROWS, SPRITE_PALETTE } from './sprites'
 import { MAP_PIXEL_H, MAP_PIXEL_W, renderVilaCanvas, renderVilaMinimapCanvas } from './vilaTiles'
@@ -35,10 +35,11 @@ const STEP_MS = 130
 const JUMP_MS = 260
 const CHECK_DIALOG_MS = 1500
 const NOPE_DIALOG_MS = 800
+const SOLD_OUT_DIALOG_MS = 1000
 const FADE_OUT_MS = 300
 const FADE_IN_MS = 150
 
-type ShopPhase = 'idle' | 'checking' | 'nope' | 'fading_out' | 'fading_in'
+type ShopPhase = 'idle' | 'checking' | 'nope' | 'sold_out' | 'fading_out' | 'fading_in'
 
 const KEY_TO_DIR: Readonly<Record<string, Direction>> = {
   ArrowUp: 'up',
@@ -84,6 +85,11 @@ export function VilaOverviewCanvas({ className = '' }: { className?: string }) {
   )
 }
 
+export type DoorEnterResult = {
+  status: 'early' | 'arrived' | 'sold_out'
+  atrasoMs: number | null
+}
+
 export function VilaGame({
   active,
   waiting,
@@ -93,6 +99,7 @@ export function VilaGame({
   onDoorEnter,
   onVisitMissed,
   onPurchase,
+  onSoldOut,
 }: {
   active: boolean
   waiting: boolean
@@ -100,11 +107,13 @@ export function VilaGame({
   locked: boolean
   visitas: number
   /** Chamado no instante exato em que o jogador entra na porta D (antes do diálogo de 1,5 s). */
-  onDoorEnter: () => { arrived: boolean; atrasoMs: number | null }
+  onDoorEnter: () => DoorEnterResult
   /** Chamado após 1,5 s quando o Nébula ainda não chegou. */
   onVisitMissed: () => void
   /** Chamado após 1,5 s quando o Nébula já chegou. */
   onPurchase: (atrasoMs: number) => void
+  /** Chamado após o diálogo "Esgotado! Você chegou tarde." quando o estoque já acabou. */
+  onSoldOut: () => void
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -145,6 +154,8 @@ export function VilaGame({
   onVisitMissedRef.current = onVisitMissed
   const onPurchaseRef = useRef(onPurchase)
   onPurchaseRef.current = onPurchase
+  const onSoldOutRef = useRef(onSoldOut)
+  onSoldOutRef.current = onSoldOut
 
   // Renderiza o mapa estático e o mini-mapa UMA única vez
   useEffect(() => {
@@ -205,13 +216,25 @@ export function VilaGame({
     setSignDialog(null)
     setJumping(false)
 
-    const { arrived, atrasoMs } = onDoorEnterRef.current()
+    const { status, atrasoMs } = onDoorEnterRef.current()
     shopPhaseRef.current = 'checking'
     setShopPhase('checking')
 
     const t1 = setTimeout(() => {
-      if (arrived && atrasoMs !== null) {
+      if (status === 'arrived' && atrasoMs !== null) {
         onPurchaseRef.current(atrasoMs)
+        return
+      }
+      if (status === 'sold_out') {
+        beep('nope')
+        buzz([60, 40, 60])
+        shopPhaseRef.current = 'sold_out'
+        setShopPhase('sold_out')
+
+        const tSold = setTimeout(() => {
+          onSoldOutRef.current()
+        }, SOLD_OUT_DIALOG_MS)
+        shopTimersRef.current.push(tSold)
         return
       }
       onVisitMissedRef.current()
@@ -432,7 +455,9 @@ export function VilaGame({
       ? { speaker: 'LOJA', text: 'Deixa eu ver…', key: 'shop-check' }
       : shopPhase === 'nope'
         ? { speaker: 'LOJA', text: 'Ainda não chegou!', key: `shop-nope-${visitas}` }
-        : signDialog
+        : shopPhase === 'sold_out'
+          ? { speaker: 'LOJA', text: 'Esgotado! Você chegou tarde.', key: 'shop-sold-out' }
+          : signDialog
 
   const statusOverlay = waiting
     ? 'Aguarde o professor iniciar'

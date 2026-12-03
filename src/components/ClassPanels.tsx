@@ -9,6 +9,7 @@ import {
 } from '../lib/classStats'
 import { ESTACAO1 } from '../lib/content'
 import { analyzeR1Tradeoff, formatAvg, formatDelay, pct, summarizeR1, summarizeR2, summarizeR3 } from '../lib/game'
+import { RgCredit, RgFigure } from './docs'
 import { RetroStage } from './retro/RetroStage'
 import { RoundCompareChart } from './retro/RoundCompareChart'
 import { Bar, Sheet } from './ui'
@@ -94,7 +95,7 @@ export function R1vsR2Table({
           <td>{formatAvg(s2.mediaInuteis)}</td>
         </tr>
         <tr>
-          <td>Atraso médio</td>
+          <td>Tempo médio até comprar</td>
           <td>{formatDelay(s1.mediaAtrasoMs)}</td>
           <td>{formatDelay(s2.mediaAtrasoMs)}</td>
         </tr>
@@ -105,6 +106,36 @@ export function R1vsR2Table({
         </tr>
       </tbody>
     </table>
+  )
+}
+
+export function R1OutcomeItems({
+  compraram,
+  total,
+  esgotado,
+  naoCompraram,
+}: {
+  compraram: number
+  total: number
+  esgotado: number
+  naoCompraram: number
+}) {
+  const semCompraTempo = Math.max(0, naoCompraram - esgotado)
+  return (
+    <ul className="stat-meta-list" aria-label="Resumo de compras da rodada 1">
+      <li className="stat-meta-item stat-meta-ok">
+        Compraram{' '}
+        <b>
+          {compraram}/{total}
+        </b>
+      </li>
+      <li className="stat-meta-item stat-meta-warn">
+        Esgotado: <b>{esgotado}</b>
+      </li>
+      <li className="stat-meta-item">
+        Sem compra (tempo acabou): <b>{semCompraTempo}</b>
+      </li>
+    </ul>
   )
 }
 
@@ -119,39 +150,56 @@ export function StudentR1ClassSummary({
   const s = summarizeR1(entries)
   const tradeoff = analyzeR1Tradeoff(entries)
   return (
-    <RetroStage kicker="Turma · Rodada 1 — Ir à loja" title="NÚMEROS DA TURMA" className="student-class-stage">
+    <RetroStage title="NÚMEROS DA TURMA" className="student-class-stage student-result-class">
       <div className="cards2 stat-grid student-stat-grid">
         <article className="stat-card retro-stat-card">
           <small>Visitas perdidas (média)</small>
           <p className="big-number student-big-number">{formatAvg(s.mediaVisitas)}</p>
-          <p className="hint">
-            Máximo: {s.maxVisitas ?? '—'} · Total na turma: {s.totalVisitas}
-          </p>
+          <ul className="stat-meta-list" aria-label="Detalhes de visitas perdidas">
+            <li className="stat-meta-item">
+              Máximo: <b>{s.maxVisitas ?? '—'}</b>
+            </li>
+            <li className="stat-meta-item">
+              Total na turma: <b>{s.totalVisitas}</b>
+            </li>
+          </ul>
         </article>
         <article className="stat-card retro-stat-card">
-          <small>Atraso médio</small>
+          <small>Tempo médio até comprar</small>
           <p className="big-number student-big-number">{formatDelay(s.mediaAtrasoMs)}</p>
-          <p className="hint">
-            Compraram: {s.compraram}/{s.total} · Não compraram: {s.naoCompraram}
-          </p>
+          <R1OutcomeItems
+            compraram={s.compraram}
+            total={s.total}
+            esgotado={s.chegaramTarde}
+            naoCompraram={s.naoCompraram}
+          />
         </article>
       </div>
-      <div className="tradeoff-card retro-tradeoff-card student-tradeoff-card">
-        <small className="tradeoff-kicker">Visitando a loja · Trade-off</small>
-        {tradeoff.hasData && (
-          <div className="tradeoff-pills">
-            <span>
-              <b>Mais visitas:</b> {formatAvg(tradeoff.maisVisitas.mediaVisitas)} visitas →{' '}
-              {formatDelay(tradeoff.maisVisitas.mediaAtrasoMs)}
-            </span>
-            <span>
-              <b>Menos visitas:</b> {formatAvg(tradeoff.menosVisitas.mediaVisitas)} visitas →{' '}
-              {formatDelay(tradeoff.menosVisitas.mediaAtrasoMs)}
-            </span>
-          </div>
-        )}
-        <p className="tradeoff-text">{tradeoff.summary}</p>
+      <div className="result-insight-row student-insight-row">
+        <div className="tradeoff-card retro-tradeoff-card student-tradeoff-card">
+          <small className="tradeoff-kicker">Visitando a loja · Trade-off</small>
+          {tradeoff.hasData && (
+            <div className="tradeoff-pills">
+              <span>
+                <b>Mais visitas:</b> {formatAvg(tradeoff.maisVisitas.mediaVisitas)} visitas →{' '}
+                {formatDelay(tradeoff.maisVisitas.mediaAtrasoMs)}
+              </span>
+              <span>
+                <b>Menos visitas:</b> {formatAvg(tradeoff.menosVisitas.mediaVisitas)} visitas →{' '}
+                {formatDelay(tradeoff.menosVisitas.mediaAtrasoMs)}
+              </span>
+            </div>
+          )}
+          <p className="tradeoff-text">{tradeoff.summary}</p>
+        </div>
+        <RgFigure
+          src="/img/refactoring-guru/problema-visitar-loja.png"
+          alt="Ilustração do cliente indo e voltando várias vezes à loja"
+          caption="Visitando a loja"
+          className="rg-card-thumb rg-card-student-inline"
+        />
       </div>
+      <RgCredit compact />
     </RetroStage>
   )
 }
@@ -166,29 +214,43 @@ export function StudentR2ClassSummary({
   const s1 = summarizeR1(namedSubs(subs, 'r1', names))
   const s2 = summarizeR2(namedSubs(subs, 'r2', names))
   return (
-    <RetroStage
-      kicker="Turma · Rodada 2 — A loja avisa todo mundo"
-      title="NÚMEROS DA TURMA"
-      className="student-class-stage"
-    >
+    <RetroStage title="NÚMEROS DA TURMA" className="student-class-stage student-result-class">
       <div className="cards2 stat-grid student-stat-grid">
         <article className="stat-card retro-stat-card">
           <small>Avisos inúteis (média)</small>
           <p className="big-number student-big-number">{formatAvg(s2.mediaInuteis)}</p>
-          <p className="hint">Total de ruído na turma: {s2.totalInuteis}</p>
+          <ul className="stat-meta-list" aria-label="Detalhes de avisos inúteis">
+            <li className="stat-meta-item">
+              Total de ruído na turma: <b>{s2.totalInuteis}</b>
+            </li>
+          </ul>
         </article>
         <article className="stat-card retro-stat-card">
-          <small>Atraso médio (certos)</small>
+          <small>Tempo médio até comprar (compras certas)</small>
           <p className="big-number student-big-number">{formatDelay(s2.mediaAtrasoMs)}</p>
-          <p className="hint">
-            Compraram errado: {s2.compraramErrado} · Não compraram: {s2.naoCompraram}
-          </p>
+          <ul className="stat-meta-list" aria-label="Resumo de compras da rodada 2">
+            <li className="stat-meta-item stat-meta-warn">
+              Compraram errado: <b>{s2.compraramErrado}</b>
+            </li>
+            <li className="stat-meta-item">
+              Não compraram: <b>{s2.naoCompraram}</b>
+            </li>
+          </ul>
         </article>
       </div>
-      <div className="stat-card retro-stat-card compare-card student-compare-card">
-        <h3>Rodada 1 vs Rodada 2</h3>
-        <R1vsR2Table s1={s1} s2={s2} compact />
+      <div className="result-insight-row student-insight-row">
+        <div className="stat-card retro-stat-card compare-card student-compare-card">
+          <h3>Rodada 1 vs Rodada 2</h3>
+          <R1vsR2Table s1={s1} s2={s2} compact />
+        </div>
+        <RgFigure
+          src="/img/refactoring-guru/problema-spam.png"
+          alt="Ilustração da loja enviando avisos para todas as casas"
+          caption="Enviando spam"
+          className="rg-card-thumb rg-card-student-inline"
+        />
       </div>
+      <RgCredit compact />
     </RetroStage>
   )
 }
@@ -204,7 +266,7 @@ export function StudentR3ClassCompare({
   const s2 = summarizeR2(namedSubs(subs, 'r2', names))
   const s3 = summarizeR3(namedSubs(subs, 'r3', names))
   return (
-    <RetroStage kicker="Turma · As três soluções" title="COMPARAÇÃO DA TURMA" className="student-class-stage">
+    <RetroStage title="COMPARAÇÃO DA TURMA" className="student-class-stage student-result-class">
       <RoundCompareChart
         compact
         visitas={{ r1: s1.mediaVisitas, r2: 0, r3: 0 }}
@@ -230,7 +292,7 @@ export function StudentVoteResults({
   const summary = summarizeVotes(subs)
   const justifications = extractTextAnswers(subs, 'voto', names, 'justificativa')
   return (
-    <Sheet kicker="Ao vivo" title="Votação da turma" className="student-class-sheet">
+    <Sheet title="Votação da turma" className="student-class-sheet student-result-vote-results">
       <div className="student-vote-bars">
         {summary.options.map((o) => (
           <Bar key={o.id} label={o.nome} value={o.count} total={summary.total} correct={o.correct} />
@@ -259,7 +321,7 @@ export function StudentStationClassSummary({
   if (phase === 'e1_resultado') {
     const s = summarizeE1(subs)
     return (
-      <Sheet kicker="Turma · Estação 1" title="Desempenho da turma" className="student-class-sheet">
+      <Sheet title="Desempenho da turma" className="student-class-sheet student-result-class">
         <p className="hint student-class-count">
           {s.total > 0 ? (
             <>
@@ -290,7 +352,7 @@ export function StudentStationClassSummary({
     const s = summarizeE2(subs)
     const justifications = extractTextAnswers(subs, 'e2', names, 'justificativa')
     return (
-      <Sheet kicker="Turma · Estação 2" title="Desempenho da turma" className="student-class-sheet">
+      <Sheet title="Desempenho da turma" className="student-class-sheet student-result-class">
         <p className="hint student-class-count">
           {s.total} {s.total === 1 ? 'resposta' : 'respostas'} da turma
           {s.total > 0 ? ` · ${pct(s.allCorrectRatio)} acertaram o gabarito completo` : ''}
@@ -320,7 +382,7 @@ export function StudentStationClassSummary({
   const s = summarizeE3(subs)
   const justifications = extractTextAnswers(subs, 'e3', names, 'justificativa')
   return (
-    <Sheet kicker="Turma · Estação 3" title="Desempenho da turma" className="student-class-sheet">
+    <Sheet title="Desempenho da turma" className="student-class-sheet student-result-class">
       <p className="hint student-class-count">
         Escolhas da turma ({s.total} {s.total === 1 ? 'resposta' : 'respostas'})
       </p>

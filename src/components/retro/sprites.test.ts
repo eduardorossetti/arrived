@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { R3_PRODUCT_IDS } from '../../lib/game'
+import { R3_ARRIVAL_PRODUCT_IDS, R3_PRODUCT_IDS } from '../../lib/game'
 import { compileSpriteRuns } from './PixelSprite'
 import {
   ALL_SPRITES,
@@ -11,6 +11,7 @@ import {
   LOJA,
   LOJA_ABERTA,
   NEBULA,
+  PRODUTO_GENERICO,
   productMiniIcon,
   R3_PRODUCT_ICONS,
   SHOP_ARROWS,
@@ -159,10 +160,10 @@ describe('herói da Rodada 1 e tiles da vila', () => {
     }
   })
 
-  it('define mini-ícones originais 10×10 distintos para todos os 6 produtos da Rodada 3', () => {
+  it('define mini-ícones originais 10×10 distintos para os 6 produtos das casas da Rodada 3', () => {
     const validKeys = new Set(['.', ...Object.keys(SPRITE_PALETTE)])
     const serialized = new Set<string>()
-    for (const id of R3_PRODUCT_IDS) {
+    for (const id of R3_ARRIVAL_PRODUCT_IDS) {
       const icon = R3_PRODUCT_ICONS[id]
       expect(icon, `mini-ícone ausente para ${id}`).toBeDefined()
       expect(productMiniIcon(id)).toBe(icon)
@@ -178,7 +179,12 @@ describe('herói da Rodada 1 e tiles da vila', () => {
       expect(opaque).toBeGreaterThan(0)
       serialized.add(icon.join('\n'))
     }
-    expect(serialized.size).toBe(R3_PRODUCT_IDS.length)
+    expect(serialized.size).toBe(R3_ARRIVAL_PRODUCT_IDS.length)
+    // Produtos extras do catálogo (sem arte própria) caem no ícone genérico.
+    for (const id of R3_PRODUCT_IDS) {
+      if (R3_PRODUCT_ICONS[id]) continue
+      expect(productMiniIcon(id)).toBe(PRODUTO_GENERICO)
+    }
   })
 
   it('define setas pixel-art originais 9×9 distintas para todas as 8 direções da loja e paleta do mini-mapa', () => {

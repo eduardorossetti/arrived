@@ -16,9 +16,11 @@ function nonNegInt(value: unknown, max: number): number | null {
 }
 
 export function round1(payload: unknown) {
+  const atraso = nonNegInt(payloadField(payload, 'atraso_ms'), 600000)
   return {
     visitas: nonNegInt(payloadField(payload, 'visitas'), 1000) ?? 0,
-    atraso_ms: nonNegInt(payloadField(payload, 'atraso_ms'), 600000),
+    atraso_ms: atraso,
+    esgotado: atraso === null && payloadField(payload, 'esgotado') === true,
   }
 }
 

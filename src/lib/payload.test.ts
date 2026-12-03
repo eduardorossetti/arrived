@@ -15,7 +15,7 @@ import {
 describe('payload defensivo', () => {
   it.each([null, undefined, 42, 'texto', [], {}])('tolera %j em todos os leitores', (value) => {
     expect(payloadString(value, 'texto', 'fallback')).toBe('fallback')
-    expect(round1(value)).toEqual({ visitas: 0, atraso_ms: null })
+    expect(round1(value)).toEqual({ visitas: 0, atraso_ms: null, esgotado: false })
     expect(round2(value)).toEqual({ inuteis: 0, atraso_ms: null, certo: false, comprou: false })
     expect(round3(value)).toEqual({ assinou: '', atraso_ms: null })
     expect(votePayload(value)).toEqual({ rodada: 0, justificativa: '' })
@@ -26,8 +26,18 @@ describe('payload defensivo', () => {
   })
 
   it('valida limites e tipos das rodadas do jogo', () => {
-    expect(round1({ visitas: 7, atraso_ms: 1450 })).toEqual({ visitas: 7, atraso_ms: 1450 })
-    expect(round1({ visitas: -1, atraso_ms: 12.5 })).toEqual({ visitas: 0, atraso_ms: null })
+    expect(round1({ visitas: 7, atraso_ms: 1450 })).toEqual({ visitas: 7, atraso_ms: 1450, esgotado: false })
+    expect(round1({ visitas: 3, atraso_ms: null, esgotado: true })).toEqual({
+      visitas: 3,
+      atraso_ms: null,
+      esgotado: true,
+    })
+    expect(round1({ visitas: 3, atraso_ms: 500, esgotado: true })).toEqual({
+      visitas: 3,
+      atraso_ms: 500,
+      esgotado: false,
+    })
+    expect(round1({ visitas: -1, atraso_ms: 12.5 })).toEqual({ visitas: 0, atraso_ms: null, esgotado: false })
     expect(round2({ inuteis: 5, atraso_ms: 900, certo: true })).toEqual({
       inuteis: 5,
       atraso_ms: 900,

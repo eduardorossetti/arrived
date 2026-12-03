@@ -397,9 +397,13 @@ export function computeR3SceneState(
   const reducedMotion = Boolean(opts.reducedMotion)
   const playerSub = opts.playerSub?.id ? opts.playerSub : null
   const showPlayerBubble = Boolean(opts.showPlayerBubble)
-  const neighborSubs = assignR3NeighborSubscriptions(schedule.catalog)
+  const neighborSubs = assignR3NeighborSubscriptions(schedule.houseCatalog)
   const playerHouse = R2_HOUSES.find((h) => h.kind === 'player') ?? null
-  const playerProduct = playerSub ? (schedule.catalog.find((p) => p.id === playerSub.id) ?? null) : null
+  const playerProduct = playerSub
+    ? (schedule.houseCatalog.find((p) => p.id === playerSub.id) ??
+      schedule.catalog.find((p) => p.id === playerSub.id) ??
+      null)
+    : null
 
   const buildHouseIcons = (activeIds: ReadonlySet<string>): HouseIconBadge[] => {
     const icons: HouseIconBadge[] = neighborSubs.map((sub) => ({

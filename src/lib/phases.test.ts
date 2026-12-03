@@ -15,7 +15,7 @@ it('percorre os seis níveis em ordem, com 21 fases, timers e falas definidos', 
   ])
   expect(PHASES.filter((p) => p.timer).map((p) => [p.id, p.timer])).toEqual([
     ['palavra', 30],
-    ['r1', 40],
+    ['r1', 60],
     ['r2', 40],
     ['r3', 40],
     ['e1', 60],

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { AnswersList, R1vsR2Table, WordCloud } from '../components/ClassPanels'
+import { AnswersList, R1OutcomeItems, R1vsR2Table, WordCloud } from '../components/ClassPanels'
 import {
   AberturaLoja,
   ObjetivoRevelado,
@@ -11,13 +11,22 @@ import {
   StationPrompt,
   TeoriaObserver,
 } from '../components/docs'
+import { FeiraGraph } from '../components/Feira'
 import { ClassReport } from '../components/Reports'
 import { FinalPodium } from '../components/retro/FinalPodium'
 import { prefersReducedMotion } from '../components/retro/fx'
 import { PixelSprite } from '../components/retro/PixelSprite'
 import { RetroStage } from '../components/retro/RetroStage'
 import { RoundCompareChart } from '../components/retro/RoundCompareChart'
-import { ENVELOPE_8X6, ENVELOPE_PALETTE, LOJA, NEBULA, SINO_A, SPRITE_PALETTE } from '../components/retro/sprites'
+import {
+  ENVELOPE_8X6,
+  ENVELOPE_PALETTE,
+  LOJA,
+  LOJA_ABERTA,
+  NEBULA,
+  SINO_A,
+  SPRITE_PALETTE,
+} from '../components/retro/sprites'
 import { VilaOverviewCanvas } from '../components/retro/VilaMap'
 import { VilaSpamScene } from '../components/retro/VilaSpamScene'
 import { Bar, BloomRail, Code, Counter, QR, Sheet, Timer } from '../components/ui'
@@ -33,8 +42,10 @@ import {
 import { countWords } from '../lib/cloud'
 import { AULA, ENCOMENDA, ESTACAO1, ESTACAO2, ESTACAO3, FALAS, PALAVRA, PALPITE, RODADAS, VOTO } from '../lib/content'
 import { generateObserverSkeleton } from '../lib/encomenda'
+import { publishersFromOrders } from '../lib/feira'
 import {
   analyzeR1Tradeoff,
+  buildR1Schedule,
   buildR2Schedule,
   buildR3Schedule,
   computeElapsedMs,
@@ -61,6 +72,8 @@ import {
   serverNow,
   setRoomData,
   setTimer,
+  useFeiraEvents,
+  useFeiraSubscriptions,
   usePlayers,
   useRemaining,
   useRoom,
@@ -487,9 +500,13 @@ function useRoundClock(room: Room, durationSec: number, synced: boolean, paused:
 function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3' }) {
   const { room, players, subs, synced, paused, waiting } = ctx
   const info = RODADAS.find((r) => r.id === roundId)!
-  const durationSec = phaseOf(roundId).timer ?? 40
+  const durationSec = phaseOf(roundId).timer ?? (roundId === 'r1' ? 60 : 40)
   const { elapsedMs, liveElapsedMs, salt } = useRoundClock(room, durationSec, synced, paused, waiting)
 
+  const r1Schedule = useMemo(
+    () => (roundId === 'r1' ? buildR1Schedule(room.code, salt, durationSec) : null),
+    [roundId, room.code, salt, durationSec],
+  )
   const r2Schedule = useMemo(
     () => (roundId === 'r2' ? buildR2Schedule(room.code, salt, durationSec) : null),
     [roundId, room.code, salt, durationSec],
@@ -612,6 +629,26 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
   }
 
   const r1BoughtCount = roundSubs.filter((s) => round1(s.payload).atraso_ms !== null).length
+  const r1SoldOutCount = roundSubs.filter((s) => {
+    const d = round1(s.payload)
+    return d.atraso_ms === null && d.esgotado
+  }).length
+  const r1SoldOutByData = typeof room.data.esgotaAlvoMs?.r1 === 'number' && room.data.esgotaAlvoMs.r1 <= 0
+  const r1ArrivedByData = typeof room.data.chegadaAlvoMs?.r1 === 'number' && room.data.chegadaAlvoMs.r1 <= 0
+  const r1Stock: 'soon' | 'arrived' | 'sold_out' = waiting
+    ? 'soon'
+    : r1SoldOutByData || (r1Schedule !== null && room.timer_seconds !== 0 && elapsedMs >= r1Schedule.soldOutMs)
+      ? 'sold_out'
+      : r1ArrivedByData || (r1Schedule !== null && room.timer_seconds !== 0 && elapsedMs >= r1Schedule.arrivalMs)
+        ? 'arrived'
+        : 'soon'
+  const stockLabel = r1Stock === 'arrived' ? 'Chegou!' : r1Stock === 'sold_out' ? 'Esgotado' : 'Em breve'
+  const stockHint =
+    r1Stock === 'arrived'
+      ? 'O Console Nébula está na loja — corram para comprar antes que acabe!'
+      : r1Stock === 'sold_out'
+        ? 'Acabou o estoque do Nébula! Quem chegar agora encontra a loja esgotada.'
+        : 'Cada ida à loja antes da chegada conta como visita perdida.'
 
   return (
     <div className="split results-split host-r1-split">
@@ -629,11 +666,20 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
       </RetroStage>
       <RetroStage kicker="Ao vivo" title="Compras registradas" className="center host-round-counter">
         <div className="host-counter-scene" aria-hidden="true">
-          <PixelSprite art={LOJA} palette={SPRITE_PALETTE} scale={3} title="" />
+          <PixelSprite art={r1Stock === 'arrived' ? LOJA_ABERTA : LOJA} palette={SPRITE_PALETTE} scale={3} title="" />
           <PixelSprite art={NEBULA} palette={SPRITE_PALETTE} scale={3} title="" />
         </div>
+        <div className={`r1-stock-box r1-stock-${r1Stock}`} role="status" aria-live="polite">
+          <small>Estoque do Nébula</small>
+          <strong className="r1-stock-badge">{stockLabel}</strong>
+        </div>
         <Counter done={r1BoughtCount} total={players.length} label="compraram" />
-        <p className="hint host-counter-hint">Cada ida à loja antes da chegada conta como visita perdida.</p>
+        {r1SoldOutCount > 0 && (
+          <p className="hint r1-soldout-count">
+            Chegaram tarde (esgotado): <b>{r1SoldOutCount}</b>
+          </p>
+        )}
+        <p className="hint host-counter-hint">{stockHint}</p>
       </RetroStage>
     </div>
   )
@@ -658,11 +704,14 @@ function HostR1Result({ ctx }: { ctx: Ctx }) {
           </p>
         </article>
         <article className="stat-card retro-stat-card">
-          <small>Atraso médio</small>
+          <small>Tempo médio até comprar</small>
           <p className="big-number">{formatDelay(s.mediaAtrasoMs)}</p>
-          <p className="hint">
-            Compraram: {s.compraram}/{s.total} · Não compraram: {s.naoCompraram}
-          </p>
+          <R1OutcomeItems
+            compraram={s.compraram}
+            total={s.total}
+            esgotado={s.chegaramTarde}
+            naoCompraram={s.naoCompraram}
+          />
         </article>
       </div>
       <div className="result-insight-row result-insight-grow r1-insight-row">
@@ -710,7 +759,7 @@ function HostR2Result({ ctx }: { ctx: Ctx }) {
           <p className="hint">Total de ruído na turma: {s2.totalInuteis}</p>
         </article>
         <article className="stat-card retro-stat-card">
-          <small>Atraso médio (certos)</small>
+          <small>Tempo médio até comprar (compras certas)</small>
           <p className="big-number">{formatDelay(s2.mediaAtrasoMs)}</p>
           <p className="hint">
             Compraram errado: {s2.compraramErrado} · Não compraram: {s2.naoCompraram}
@@ -878,9 +927,13 @@ function Mural({ ctx }: { ctx: Ctx }) {
   const focus = room.data.mural
   const revealOn = Boolean(focus?.revealPlatform)
   const sel = finals.find((s) => s.id === focus?.id)
+  const feiraOn = room.phase === 'mural' && !revealOn && !sel
+  const subscriptions = useFeiraSubscriptions(room.code, feiraOn || Boolean(sel))
+  const events = useFeiraEvents(room.code, feiraOn || Boolean(sel))
+  const publishers = useMemo(() => publishersFromOrders(finals), [finals])
 
   return (
-    <div className="mural">
+    <div className="mural mural-feira">
       <aside className="mural-list">
         <button
           type="button"
@@ -890,17 +943,25 @@ function Mural({ ctx }: { ctx: Ctx }) {
           {revealOn ? '← Ver modelos da turma' : '✦ Revelar Observer desta aula'}
         </button>
         <h3>Modelos publicados ({finals.length})</h3>
-        {finals.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            className={`mural-item ${!revealOn && item.id === focus?.id ? 'active' : ''}`}
-            onClick={() => updateMural(room.code, { id: item.id, revealPlatform: false })}
-          >
-            <b>{item.author}</b>
-            <small>{item.order.cenario}</small>
-          </button>
-        ))}
+        {finals.map((item) => {
+          const active = !revealOn && item.id === focus?.id
+          return (
+            <button
+              type="button"
+              key={item.id}
+              className={`mural-item ${active ? 'active' : ''}`}
+              onClick={() =>
+                updateMural(room.code, {
+                  id: active ? null : item.id,
+                  revealPlatform: false,
+                })
+              }
+            >
+              <b>{item.author}</b>
+              <small>{item.order.cenario}</small>
+            </button>
+          )
+        })}
       </aside>
       {revealOn ? (
         <PlatformReveal />
@@ -920,12 +981,7 @@ function Mural({ ctx }: { ctx: Ctx }) {
           <Code big>{generateObserverSkeleton(sel.order)}</Code>
         </Sheet>
       ) : (
-        <Sheet title="Escolha um modelo à esquerda" className="center">
-          <p className="hint">
-            Selecione um cenário da turma para projetar o esqueleto Observer, ou clique em “Revelar Observer desta aula”
-            para o fechamento.
-          </p>
-        </Sheet>
+        <FeiraGraph publishers={publishers} subscriptions={subscriptions} events={events} />
       )}
     </div>
   )
