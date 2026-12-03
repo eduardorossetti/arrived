@@ -1,7 +1,7 @@
 import { AULA, ESTACAO1, RELATORIO, VOTO } from '../lib/content'
 import { generateObserverSkeleton } from '../lib/encomenda'
-import { formatAvg, formatDelay, pct, TARGET_PRODUCT_ID } from '../lib/game'
-import { classReport, type ReportRow, studentReport } from '../lib/report'
+import { formatAvg, formatDelay, pct, SCORE_RULE_SUMMARY, TARGET_PRODUCT_ID } from '../lib/game'
+import { classReport, formatLessonBreakdown, type ReportRow, studentReport } from '../lib/report'
 import { References } from './docs'
 import { Bar, BloomRail, Code, Sheet } from './ui'
 
@@ -50,19 +50,27 @@ export function StudentReport({ name, rows }: { name: string; rows: ReportRow[] 
           </ul>
         </div>
         <div>
-          <h3>Estações</h3>
+          <h3>Estações e criação</h3>
           <ul className="report-game-list">
             <li>
-              <b>Estação 1 (Aplicar):</b> {r.e1 ? `${r.e1.hits}/${r.e1.total} (${pct(r.e1.ratio)})` : 'Sem envio'}
+              <b>Estação 1 (Aplicar):</b>{' '}
+              {r.e1 ? `${r.e1.hits}/${r.e1.total} (${pct(r.e1.ratio)}) · ${r.lessonScore.e1} pts` : 'Sem envio'}
             </li>
             <li>
-              <b>Estação 2 (Analisar):</b> {verdict(r.e2)}
+              <b>Estação 2 (Analisar):</b> {r.e2 !== null ? `${verdict(r.e2)} · ${r.lessonScore.e2} pts` : 'Sem envio'}
             </li>
             <li>
-              <b>Estação 3 (Avaliar):</b> {verdict(r.e3)}
+              <b>Estação 3 (Avaliar):</b> {r.e3 !== null ? `${verdict(r.e3)} · ${r.lessonScore.e3} pts` : 'Sem envio'}
+            </li>
+            <li>
+              <b>Encomenda (Criar):</b> {r.order ? `Publicado no mural · ${r.lessonScore.encomenda} pts` : 'Sem envio'}
             </li>
           </ul>
         </div>
+      </div>
+      <div className="report-total-bar">
+        <b>Total na aula: {r.lessonScore.total} pts</b>
+        <span>{formatLessonBreakdown(r.lessonScore)}</span>
       </div>
       <div className="report-responses">
         <p>
@@ -93,7 +101,7 @@ export function StudentReport({ name, rows }: { name: string; rows: ReportRow[] 
 
 export function ClassReport({ rows, names }: { rows: ReportRow[]; names?: ReadonlyMap<string, string> }) {
   const r = classReport(rows, names)
-  const top5 = r.gameScores.leaderboard.slice(0, 5)
+  const top5 = r.lessonScores.leaderboard.slice(0, 5)
   const topScore = top5[0]?.total ?? 0
   return (
     <Sheet title={RELATORIO.titulo}>
@@ -128,24 +136,26 @@ export function ClassReport({ rows, names }: { rows: ReportRow[]; names?: Readon
 
       {top5.length > 0 && (
         <div className="report-votes">
-          <h3>Placar acumulado do jogo (Top 5)</h3>
+          <h3>Placar acumulado da aula (Top 5)</h3>
           <ol className="podium report-podium">
-            {top5.map((p, i) => {
+            {top5.map((p) => {
+              const rank = 1 + r.lessonScores.leaderboard.filter((e) => e.total > p.total).length
               const isChamp = topScore > 0 && p.total === topScore
               return (
                 <li key={p.userId} className={isChamp ? 'champion-row' : undefined}>
-                  <span className="podium-rank">{isChamp ? '★' : `${i + 1}º`}</span>
+                  <span className="podium-rank">{isChamp ? '★' : `${rank}º`}</span>
                   <b>
                     {p.name}
                     {isChamp ? ' · Campeão' : ''}
                   </b>
                   <span className="podium-meta">
-                    R1: {p.r1 ?? '—'} · R2: {p.r2 ?? '—'} · R3: {p.r3 ?? '—'} · <b>{p.total} pts</b>
+                    {formatLessonBreakdown(p)} · <b>{p.total} pts</b>
                   </span>
                 </li>
               )
             })}
           </ol>
+          <p className="score-rule">{SCORE_RULE_SUMMARY}</p>
         </div>
       )}
 
@@ -165,21 +175,32 @@ export function ClassReport({ rows, names }: { rows: ReportRow[]; names?: Readon
           <p>
             {r.e1.count} envios · acertaram {ESTACAO1.perguntas.length}/{ESTACAO1.perguntas.length}
           </p>
-          {r.e1.mean !== null && <p className="hint">Média geral: {pct(r.e1.mean)}</p>}
+          {r.e1.mean !== null && (
+            <p className="hint">
+              Média de acertos: {pct(r.e1.mean)} · Média: {formatAvg(r.lessonScores.e1Mean)} pts
+            </p>
+          )}
         </article>
         <article>
           <h3>Estação 2 — Analisar</h3>
           <p className="mid-number">{score(r.e2.correct)}</p>
           <p>{r.e2.count} envios · gabarito completo</p>
+          {r.lessonScores.e2Mean !== null && <p className="hint">Média: {formatAvg(r.lessonScores.e2Mean)} pts</p>}
         </article>
         <article>
           <h3>Estação 3 — Avaliar</h3>
           <p className="mid-number">{score(r.e3.correct)}</p>
           <p>{r.e3.count} envios · aprovaram Proposta B</p>
+          {r.lessonScores.e3Mean !== null && <p className="hint">Média: {formatAvg(r.lessonScores.e3Mean)} pts</p>}
         </article>
       </div>
 
-      <p className="lead">{r.orders} modelo(s) Observer publicado(s) no mural</p>
+      <p className="lead">
+        {r.orders} modelo(s) Observer publicado(s) no mural{' '}
+        {r.lessonScores.encomendaMean !== null && (
+          <small>(Média: {formatAvg(r.lessonScores.encomendaMean)} pts · +50 pts por publicação)</small>
+        )}
+      </p>
       <p className="closing-line">{RELATORIO.frase}</p>
       <References />
     </Sheet>

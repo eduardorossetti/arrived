@@ -1,6 +1,8 @@
 // Sprites 100% originais em pixel art (matrizes 16×16 e 24×24) para o jogo "Chegou?".
 // '.' representa transparência; demais letras mapeiam cores da paleta do tema + --px-*.
 
+import type { CompassDirection } from '../../lib/vila'
+
 export const SPRITE_PALETTE: Record<string, string> = {
   k: 'var(--px-shadow)',
   d: 'var(--deep)',
@@ -407,4 +409,52 @@ export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
 
 export function productMiniIcon(productId: string): readonly string[] {
   return R3_PRODUCT_ICONS[productId] ?? PRODUTO_GENERICO
+}
+
+/* ---------- Setas pixel-art originais 9×9 px (8 direções) para referência da loja na Rodada 1 ---------- */
+
+const flipVertical = (art: readonly string[]): string[] => [...art].reverse()
+const transposeArt = (art: readonly string[]): string[] =>
+  art[0].split('').map((_, x) => art.map((row) => row[x]).join(''))
+
+const ARROW_E: readonly string[] = [
+  '...kk....',
+  '...kwk...',
+  'kkkkwyk..',
+  'kwwwyyyk.',
+  'kyyyyyyyk',
+  'kooooyyk.',
+  'kkkkoyk..',
+  '...kok...',
+  '...kk....',
+]
+
+const ARROW_SE: readonly string[] = [
+  '.kk......',
+  'kwwk...k.',
+  'kwywk.kwk',
+  '.koywkwyk',
+  '..koyyyyk',
+  '...koyyyk',
+  '..kooyyyk',
+  '.kooooyyk',
+  '..kkkkkkk',
+]
+
+const ARROW_S = transposeArt(ARROW_E)
+const ARROW_N = flipVertical(ARROW_S)
+const ARROW_W = flipArt(ARROW_E)
+const ARROW_SW = flipArt(ARROW_SE)
+const ARROW_NE = flipVertical(ARROW_SE)
+const ARROW_NW = flipVertical(ARROW_SW)
+
+export const SHOP_ARROWS: Readonly<Record<CompassDirection, readonly string[]>> = {
+  N: ARROW_N,
+  NE: ARROW_NE,
+  E: ARROW_E,
+  SE: ARROW_SE,
+  S: ARROW_S,
+  SW: ARROW_SW,
+  W: ARROW_W,
+  NW: ARROW_NW,
 }

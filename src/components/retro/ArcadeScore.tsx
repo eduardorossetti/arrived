@@ -1,17 +1,11 @@
-import { type LeaderboardEntry, type RoundStep, SCORE_RULE_SUMMARY } from '../../lib/game'
+import { SCORE_RULE_SUMMARY } from '../../lib/game'
+import { formatLessonBreakdown, type LessonLeaderboardEntry } from '../../lib/report'
 import { PixelSprite } from './PixelSprite'
 import { ESTRELA, SPRITE_PALETTE, TROFEU } from './sprites'
 
-function formatRoundBreakdown(entry: LeaderboardEntry, upTo: RoundStep): string {
-  const parts = [`R1: ${entry.r1 ?? '—'}`]
-  if (upTo === 'r2' || upTo === 'r3') parts.push(`R2: ${entry.r2 ?? '—'}`)
-  if (upTo === 'r3') parts.push(`R3: ${entry.r3 ?? '—'}`)
-  return parts.join(' · ')
-}
-
-/** Calcula a posição do aluno (com empates) diretamente a partir de `buildLeaderboard`. */
+/** Calcula a posição do aluno (com empates) a partir de qualquer placar ordenado por `total`. */
 export function computeStudentRank(
-  board: readonly LeaderboardEntry[],
+  board: readonly { userId: string; total: number }[],
   userId: string,
 ): { rank: number; total: number; isLeader: boolean } | null {
   const me = board.find((e) => e.userId === userId)
@@ -22,12 +16,10 @@ export function computeStudentRank(
 
 export function ArcadeScore({
   entries,
-  upTo,
   highlightChampion = false,
   compact = false,
 }: {
-  entries: LeaderboardEntry[]
-  upTo: RoundStep
+  entries: LessonLeaderboardEntry[]
   highlightChampion?: boolean
   compact?: boolean
 }) {
@@ -41,7 +33,8 @@ export function ArcadeScore({
         <p className="hint arcade-score-empty">Nenhuma pontuação registrada ainda.</p>
       ) : (
         <ol className="arcade-list">
-          {top5.map((p, i) => {
+          {top5.map((p) => {
+            const rank = 1 + entries.filter((e) => e.total > p.total).length
             const isFirst = topScore > 0 && p.total === topScore
             const isChamp = highlightChampion && isFirst
             return (
@@ -53,7 +46,7 @@ export function ArcadeScore({
                   {isFirst ? (
                     <PixelSprite art={TROFEU} palette={SPRITE_PALETTE} scale={iconScale} title="Troféu de 1º lugar" />
                   ) : (
-                    `${i + 1}º`
+                    `${rank}º`
                   )}
                 </span>
                 <div className="arcade-info">
@@ -72,7 +65,7 @@ export function ArcadeScore({
                       </span>
                     )}
                   </div>
-                  <span className="arcade-breakdown">{formatRoundBreakdown(p, upTo)}</span>
+                  <span className="arcade-breakdown">{formatLessonBreakdown(p)}</span>
                 </div>
                 <span className="arcade-total">{p.total} PTS</span>
               </li>

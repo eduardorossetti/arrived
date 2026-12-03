@@ -190,6 +190,46 @@ export function roundSeedSalt(room: {
   return room.data?.seed || room.phase_started_at || room.timer_started_at || ''
 }
 
+/** Instante determinístico (ms desde o início do timer) em que o Console Nébula chega na rodada. */
+export function targetArrivalMs(code: string, round: RoundStep, salt: string, durationSec = 40): number {
+  if (round === 'r1') return buildR1Schedule(code, salt, durationSec).arrivalMs
+  if (round === 'r2') return buildR2Schedule(code, salt, durationSec).nebulaAtMs
+  return buildR3Schedule(code, salt, durationSec).nebulaAtMs
+}
+
+/**
+ * Recalcula o deslocamento de chegada relativo ao novo timer_started_at quando o professor
+ * altera o timer sem trocar a semente (+15 s ou Encerrar tempo) durante r1/r2/r3.
+ */
+export function adjustedTargetArrivalMs(
+  room: {
+    code: string
+    phase: string
+    timer_seconds: number | null
+    timer_started_at: string | null
+    timer_paused_at?: string | null
+    phase_started_at?: string
+    data?: { seed?: string; chegadaAlvoMs?: Partial<Record<RoundStep, number>> }
+  },
+  newSeconds: number,
+  nowMs: number,
+  baseDurationSec = 40,
+): number | null {
+  if (room.phase !== 'r1' && room.phase !== 'r2' && room.phase !== 'r3') return null
+  const salt = roundSeedSalt(room)
+  const scheduleArrival = targetArrivalMs(room.code, room.phase, salt, baseDurationSec)
+  const prevChegada = room.data?.chegadaAlvoMs?.[room.phase]
+  const elapsedBefore = computeElapsedMs(room, nowMs, baseDurationSec)
+  if (elapsedBefore >= scheduleArrival || (typeof prevChegada === 'number' && prevChegada <= 0)) {
+    const started = room.timer_started_at ? Date.parse(room.timer_started_at) : Number.NaN
+    const refMs = room.timer_paused_at ? Date.parse(room.timer_paused_at) : nowMs
+    const rawElapsed = Number.isFinite(started) && Number.isFinite(refMs) ? Math.max(0, refMs - started) : 0
+    return Math.max(-600000, Math.round((typeof prevChegada === 'number' ? prevChegada : scheduleArrival) - rawElapsed))
+  }
+  if (newSeconds <= 0) return typeof prevChegada === 'number' ? prevChegada : scheduleArrival
+  return Math.min(600000, Math.round(scheduleArrival + newSeconds * 1000 - baseDurationSec * 1000))
+}
+
 /* ---------- métricas das rodadas ---------- */
 
 export type NamedEntry = { userId: string; name: string; payload: unknown }
@@ -277,7 +317,7 @@ export const pct = (ratio: number) => `${Math.round(ratio * 100)}%`
  * - Pontuação mínima por rodada: 0.
  */
 export const SCORE_RULE_SUMMARY =
-  'Regra: compra certa +100 · rapidez até +50 (0–10 s) · −5/visita perdida (R1) ou aviso inútil (R2) · compra errada −20 · mín. 0/rodada.'
+  'Regra: Jogo (compra +100, rapidez até +50, −5/visita R1 ou aviso inútil R2, erro −20, mín. 0/rodada) · E1 +25/papel (máx. 100) · E2 +50/+50 · E3 +100 (B) · Encomenda +50.'
 
 export type RoundStep = 'r1' | 'r2' | 'r3'
 

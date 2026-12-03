@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
 
+import { adjustedTargetArrivalMs, type RoundStep, targetArrivalMs } from './game'
 import { type PhaseId, phaseOf } from './phases'
+import { SCORING_STEPS } from './report'
 
 const rawUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
 // 'same-origin': a API do Supabase é servida pelo mesmo endereço do app (proxy do Vite + túnel), ver README.
@@ -25,7 +27,12 @@ export type Room = {
   timer_paused_at?: string | null
   /** Carimbo do servidor da última mudança de fase/timer, para descartar leituras antigas. */
   timer_changed_at?: string
-  data: { mural?: { id?: string | null; revealPlatform?: boolean }; diagnosticoQuadro?: 0 | 1; seed?: string }
+  data: {
+    mural?: { id?: string | null; revealPlatform?: boolean }
+    diagnosticoQuadro?: 0 | 1
+    seed?: string
+    chegadaAlvoMs?: Partial<Record<RoundStep, number>>
+  }
 }
 
 export type Player = { room_code: string; user_id: string; name: string; joined_at: string }
@@ -365,8 +372,8 @@ export async function fetchSubmission(id: string): Promise<Submission | null> {
   return data as Submission | null
 }
 
-/** Lê envios de jogo (r1–r3) e nomes da sala apenas nas telas de resultado do aluno (sem canal Realtime extra). */
-export function useRoomGameScores(code: string, enabled: boolean, refreshKey = '') {
+/** Lê envios pontuados da aula (r1–r3, e1–e3, encomenda) e nomes da sala apenas na fase `podio`. */
+export function useRoomLessonScores(code: string, enabled: boolean, refreshKey = '') {
   const [rows, setRows] = useState<{ user_id: string; step: string; payload: unknown }[]>([])
   const [names, setNames] = useState<Map<string, string>>(() => new Map())
   const [loaded, setLoaded] = useState(false)
@@ -382,7 +389,7 @@ export function useRoomGameScores(code: string, enabled: boolean, refreshKey = '
             .from('submissions')
             .select('user_id, step, payload')
             .eq('room_code', code)
-            .in('step', ['r1', 'r2', 'r3']),
+            .in('step', [...SCORING_STEPS]),
           supabase.from('players').select('user_id, name').eq('room_code', code),
         ])
         if (!active || subsRes.error || playersRes.error) return
@@ -428,17 +435,30 @@ export async function createRoom(): Promise<string> {
   throw new Error('Não consegui gerar um código de sala livre.')
 }
 
+function isRoundPhase(phase: PhaseId): phase is RoundStep {
+  return phase === 'r1' || phase === 'r2' || phase === 'r3'
+}
+
+function roundPhaseData(code: string, phase: RoundStep, seed: string): Room['data'] {
+  const durationSec = phaseOf(phase).timer ?? 40
+  return {
+    seed,
+    chegadaAlvoMs: { [phase]: targetArrivalMs(code, phase, seed, durationSec) },
+  }
+}
+
 /** Ao entrar numa fase com timer, ele fica parado no tempo cheio até o professor apertar ▶ Iniciar. */
 export async function goToPhase(code: string, phase: PhaseId) {
   const timer = phaseOf(phase).timer ?? null
+  const now = new Date().toISOString()
   const { error } = await supabase
     .from('rooms')
     .update({
       phase,
       timer_seconds: timer,
-      timer_started_at: timer === null ? null : new Date().toISOString(),
-      timer_paused_at: timer === null ? null : new Date().toISOString(),
-      data: {},
+      timer_started_at: timer === null ? null : now,
+      timer_paused_at: timer === null ? null : now,
+      data: isRoundPhase(phase) ? roundPhaseData(code, phase, now) : {},
     })
     .eq('code', code)
   if (error) throw error
@@ -448,14 +468,31 @@ export async function goToPhase(code: string, phase: PhaseId) {
  * Reinicia o timer com `seconds` (o servidor carimba o início). Com `keepPaused`, o novo tempo
  * fica congelado (ex.: +15 s durante a pausa); sem ele, o timer volta a correr.
  */
-export async function setTimer(code: string, seconds: number | null, keepPaused = false, freshSeed = false) {
+export async function setTimer(
+  code: string,
+  seconds: number | null,
+  keepPaused = false,
+  freshSeed = false,
+  room?: Room,
+) {
   const now = new Date().toISOString()
+  const roundedSeconds = seconds === null ? null : Math.max(0, Math.round(seconds))
   const patch: Record<string, unknown> = {
-    timer_seconds: seconds === null ? null : Math.max(0, Math.round(seconds)),
-    timer_started_at: seconds === null ? null : now,
+    timer_seconds: roundedSeconds,
+    timer_started_at: roundedSeconds === null ? null : now,
     timer_paused_at: keepPaused ? now : null,
   }
-  if (freshSeed) patch.data = { seed: now }
+  if (freshSeed) {
+    patch.data = room && isRoundPhase(room.phase) ? roundPhaseData(code, room.phase, now) : { seed: now }
+  } else if (room && roundedSeconds !== null && isRoundPhase(room.phase)) {
+    const adjusted = adjustedTargetArrivalMs(room, roundedSeconds, serverNow(), phaseOf(room.phase).timer ?? 40)
+    if (adjusted !== null) {
+      patch.data = {
+        ...room.data,
+        chegadaAlvoMs: { ...room.data.chegadaAlvoMs, [room.phase]: adjusted },
+      }
+    }
+  }
   const { error } = await supabase.from('rooms').update(patch).eq('code', code)
   if (error) throw error
 }

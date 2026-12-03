@@ -626,6 +626,44 @@ export function renderVilaCanvas(canvas: HTMLCanvasElement, opts: { showHeroAtSt
   }
 }
 
+/** Cores simplificadas por tipo de tile para o mini-mapa da Rodada 1. */
+export const MINIMAP_TILE_COLORS: Readonly<Record<string, string>> = {
+  '.': '#68b860', // grama
+  ',': '#4e9c4c', // grama alta
+  f: '#68b860', // flores
+  _: '#448646', // desnível
+  '=': '#ecd396', // estrada de terra
+  b: '#c68246', // ponte de madeira
+  '~': '#3c86d8', // água / rio
+  T: '#246438', // árvore
+  F: '#68b860', // cerca
+  r: '#7c7e8a', // pedra
+  s: '#68b860', // placa
+  o: '#68b860', // caixa de correio
+  n: '#68b860', // morador
+  P: '#d84e44', // casa do jogador
+  H: '#449e82', // casa vizinha
+  L: '#4a74d4', // loja
+  D: '#ffd84d', // porta da loja em destaque
+}
+
+/** Renderiza o mini-mapa estático simplificado (33×22 px nativos, 1 px por tile) uma única vez no canvas. */
+export function renderVilaMinimapCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = VILA_WIDTH
+  canvas.height = VILA_HEIGHT
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.imageSmoothingEnabled = false
+
+  for (let y = 0; y < VILA_HEIGHT; y++) {
+    for (let x = 0; x < VILA_WIDTH; x++) {
+      const ch = VILA_MAP[y][x]
+      ctx.fillStyle = MINIMAP_TILE_COLORS[ch] ?? '#68b860'
+      ctx.fillRect(x, y, 1, 1)
+    }
+  }
+}
+
 /* ---------- Cena 15×10 da Rodada 2 (reaproveitando tiles e estilo da R1) ---------- */
 
 /** Caixa de correio com bandeirinha abaixada (16×16, fundo transparente). */

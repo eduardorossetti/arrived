@@ -13,10 +13,11 @@ import {
   NEBULA,
   productMiniIcon,
   R3_PRODUCT_ICONS,
+  SHOP_ARROWS,
   SPRITE_PALETTE,
   type SpriteName,
 } from './sprites'
-import { MAILBOX_DOWN, MAILBOX_UP, VILA_PALETTE, VILA_TILES } from './vilaTiles'
+import { MAILBOX_DOWN, MAILBOX_UP, MINIMAP_TILE_COLORS, VILA_PALETTE, VILA_TILES } from './vilaTiles'
 
 describe('sprites.ts — consistência das matrizes', () => {
   const entries = Object.entries(ALL_SPRITES) as [SpriteName, readonly string[]][]
@@ -178,5 +179,31 @@ describe('herói da Rodada 1 e tiles da vila', () => {
       serialized.add(icon.join('\n'))
     }
     expect(serialized.size).toBe(R3_PRODUCT_IDS.length)
+  })
+
+  it('define setas pixel-art originais 9×9 distintas para todas as 8 direções da loja e paleta do mini-mapa', () => {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
+    const validKeys = new Set(['.', ...Object.keys(SPRITE_PALETTE)])
+    const serialized = new Set<string>()
+    for (const dir of dirs) {
+      const art = SHOP_ARROWS[dir]
+      expect(art, `seta ${dir} ausente`).toBeDefined()
+      expect(art, `seta ${dir} altura`).toHaveLength(9)
+      let opaque = 0
+      for (const row of art) {
+        expect(row, `seta ${dir} largura`).toHaveLength(9)
+        for (const ch of row) {
+          expect(validKeys.has(ch), `seta ${dir} char "${ch}" fora da SPRITE_PALETTE`).toBe(true)
+          if (ch !== '.') opaque++
+        }
+      }
+      expect(opaque).toBeGreaterThan(0)
+      serialized.add(art.join('\n'))
+    }
+    expect(serialized.size).toBe(8)
+
+    for (const ch of ['.', ',', '=', '~', 'b', 'T', 'P', 'H', 'L', 'D']) {
+      expect(MINIMAP_TILE_COLORS[ch], `cor do mini-mapa ausente para tile "${ch}"`).toMatch(/^#[0-9a-f]{6}$/i)
+    }
   })
 })

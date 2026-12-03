@@ -224,3 +224,95 @@ export function interactionDialog(pos: Pos, npcTalkCount = 0): { speaker: string
   }
   return null
 }
+
+/* ---------- Referência de localização da loja (mini-mapa e seta de borda) ---------- */
+
+export type CompassDirection = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
+
+export type MinimapCorner = 'top-right' | 'top-left'
+
+export type ShopIndicator = {
+  visible: boolean
+  direction: CompassDirection | null
+  steps: number
+  stepsText: string
+  ariaLabel: string
+}
+
+const COMPASS_ORDER: readonly CompassDirection[] = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
+
+export const COMPASS_LABELS: Readonly<Record<CompassDirection, string>> = {
+  N: 'norte',
+  NE: 'nordeste',
+  E: 'leste',
+  SE: 'sudeste',
+  S: 'sul',
+  SW: 'sudoeste',
+  W: 'oeste',
+  NW: 'noroeste',
+}
+
+/** Direção aproximada em 8 rumos de `from` até `to` (`null` se coincidirem). */
+export function compassDirection(from: Pos, to: Pos): CompassDirection | null {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  if (dx === 0 && dy === 0) return null
+  const angle = Math.atan2(dy, dx)
+  const norm = (angle + 2 * Math.PI) % (2 * Math.PI)
+  const idx = Math.round(norm / (Math.PI / 4)) % 8
+  return COMPASS_ORDER[idx]
+}
+
+const doorDistanceCache = new Map<string, number>()
+
+/** Menor número de passos até `to` (via BFS existente; cai para distância Manhattan se inalcançável). */
+export function stepsToTarget(from: Pos, to: Pos = DOOR): number {
+  const isDefaultDoor = to.x === DOOR.x && to.y === DOOR.y
+  const cacheKey = `${from.x},${from.y}`
+  if (isDefaultDoor) {
+    const cached = doorDistanceCache.get(cacheKey)
+    if (cached !== undefined) return cached
+  }
+  const path = shortestPath(from, to)
+  const steps = path ? path.steps : Math.abs(to.x - from.x) + Math.abs(to.y - from.y)
+  if (isDefaultDoor) doorDistanceCache.set(cacheKey, steps)
+  return steps
+}
+
+/** Informa se a casa `tile` está inteiramente dentro da câmera 15×10 posicionada em `cam`. */
+export function isTileInCamera(tile: Pos, cam: Pos): boolean {
+  return tile.x >= cam.x && tile.x + 1 <= cam.x + VIEW_WIDTH && tile.y >= cam.y && tile.y + 1 <= cam.y + VIEW_HEIGHT
+}
+
+/** Estado completo da seta de borda apontando para a loja quando a porta está fora da câmera. */
+export function shopIndicator(pos: Pos, target: Pos = DOOR): ShopIndicator {
+  const cam = cameraOrigin(pos)
+  const visible = !isTileInCamera(target, cam)
+  const direction = compassDirection(pos, target)
+  const steps = stepsToTarget(pos, target)
+  const stepsText = steps === 1 ? '1 passo' : `${steps} passos`
+  const ariaLabel = visible && direction ? `Loja a ${stepsText}, ${COMPASS_LABELS[direction]}` : 'Loja visível no mapa'
+  return { visible, direction, steps, stepsText, ariaLabel }
+}
+
+/**
+ * Escolhe o canto do mini-mapa (`top-right` por padrão).
+ * Se o herói ficar sob a área ocupada pelo mini-mapa no canto superior direito, move para o canto oposto (`top-left`).
+ */
+export function minimapCorner(
+  pos: Pos,
+  cam: Pos = cameraOrigin(pos),
+  boxTiles: { cols: number; rows: number } = { cols: 5, rows: 4 },
+): MinimapCorner {
+  const relX = pos.x - cam.x
+  const relY = pos.y - cam.y
+  const coversHero = relX + 1 > VIEW_WIDTH - boxTiles.cols && relY < boxTiles.rows
+  return coversHero ? 'top-left' : 'top-right'
+}
+
+/** Tamanho inteiro de cada tile do mini-mapa (2 px celular, 3–4 px desktop). */
+export function minimapTilePx(tileSize: number): number {
+  if (tileSize >= 48) return 4
+  if (tileSize >= 32) return 3
+  return 2
+}

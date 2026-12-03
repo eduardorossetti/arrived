@@ -30,6 +30,8 @@ import {
   ENVELOPE_8X6,
   ENVELOPE_PALETTE,
   ESTRELA,
+  HEROI_BAIXO_A,
+  HEROI_PALETTE,
   LOJA_ABERTA,
   NEBULA,
   PRODUTO_GENERICO,
@@ -55,7 +57,6 @@ import {
 } from '../lib/content'
 import { generateObserverSkeleton, validateOrder } from '../lib/encomenda'
 import {
-  buildLeaderboard,
   buildR1Schedule,
   buildR2Schedule,
   buildR3Schedule,
@@ -85,7 +86,19 @@ import {
   votePayload,
 } from '../lib/payload'
 import { phaseOf } from '../lib/phases'
-import { correctE3, gradeE2, scoreE1 } from '../lib/report'
+import {
+  correctE3,
+  formatLessonBreakdown,
+  gradeE2,
+  SCORING_STEPS,
+  scoreE1,
+  scoreE1Points,
+  scoreE2Points,
+  scoreE3Points,
+  scoreEncomendaPoints,
+  scoreLesson,
+  scoreStudentLesson,
+} from '../lib/report'
 import {
   fetchMe,
   fetchSubmission,
@@ -97,7 +110,7 @@ import {
   useMySubmissions,
   useRemaining,
   useRoom,
-  useRoomGameScores,
+  useRoomLessonScores,
   useSession,
 } from '../lib/room'
 import { visibleR2Letters } from '../lib/vilaR2'
@@ -117,7 +130,7 @@ type Ctx = {
   synced: boolean
   paused: boolean
   waiting: boolean
-  gameScores: RoomScores
+  lessonScores: RoomScores
 }
 
 export function StudentView() {
@@ -129,13 +142,9 @@ export function StudentView() {
   const { remaining, synced, paused, waiting } = useRemaining(room && room !== 'notfound' ? room : null)
   const [muted, setMutedState] = useState(() => isMuted())
 
-  const isGameResult = Boolean(
-    room &&
-      room !== 'notfound' &&
-      (room.phase === 'r1_resultado' || room.phase === 'r2_resultado' || room.phase === 'r3_resultado'),
-  )
-  const mineGameKey = `${mine.r1?.updated_at ?? ''}|${mine.r2?.updated_at ?? ''}|${mine.r3?.updated_at ?? ''}`
-  const gameScores = useRoomGameScores(code, isGameResult, mineGameKey)
+  const isPodio = Boolean(me && room && room !== 'notfound' && room.phase === 'podio')
+  const mineScoreKey = SCORING_STEPS.map((s) => mine[s]?.updated_at ?? '').join('|')
+  const lessonScores = useRoomLessonScores(code, isPodio, mineScoreKey)
 
   useEffect(() => {
     setStudentAudioEnabled(true)
@@ -209,7 +218,7 @@ export function StudentView() {
         {loaded ? (
           <StudentStage
             key={`${uid}:${room.code}:${room.phase}`}
-            ctx={{ room, me, mine, submit, locked, synced, paused, waiting, gameScores }}
+            ctx={{ room, me, mine, submit, locked, synced, paused, waiting, lessonScores }}
           />
         ) : (
           <p className="wait">Carregando seus envios…</p>
@@ -398,8 +407,6 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
     case 'r1_resultado': {
       const d = mine.r1 ? round1(mine.r1.payload) : null
       const sc = scoreStudentGame(Object.values(mine), 'r1')
-      const board = buildLeaderboard(ctx.gameScores.rows, ctx.gameScores.names, 'r1')
-      const rankInfo = computeStudentRank(board, me.user_id)
       return (
         <RetroStage kicker="Resultado · Rodada 1 — Ir à loja" title="RODADA 1 · SEU RESULTADO">
           {d ? (
@@ -416,20 +423,14 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
           ) : (
             <p>Sem envio registrado nesta rodada.</p>
           )}
-          <StudentScoreBox
-            roundLabel="Rodada 1"
-            roundPoints={sc.r1}
-            totalPoints={sc.total}
-            rankInfo={rankInfo}
-            showRank
-          />
+          <StudentScoreBox roundLabel="Rodada 1" roundPoints={sc.r1} totalPoints={sc.total} />
           <RgFigure
             src="/img/refactoring-guru/problema-visitar-loja.png"
             alt="Ilustração do cliente indo e voltando várias vezes à loja"
             caption="Visitando a loja"
             className="rg-card-student-thumb"
           />
-          <p className="hint">Compare seus números e o placar com a turma no telão.</p>
+          <p className="hint">Compare seus números com a turma no telão.</p>
           <RgCredit compact />
         </RetroStage>
       )
@@ -437,8 +438,6 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
     case 'r2_resultado': {
       const d = mine.r2 ? round2(mine.r2.payload) : null
       const sc = scoreStudentGame(Object.values(mine), 'r2')
-      const board = buildLeaderboard(ctx.gameScores.rows, ctx.gameScores.names, 'r2')
-      const rankInfo = computeStudentRank(board, me.user_id)
       return (
         <RetroStage kicker="Resultado · Rodada 2 — A loja avisa todo mundo" title="RODADA 2 · SEU RESULTADO">
           {d ? (
@@ -462,8 +461,6 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
             roundPoints={sc.r2}
             totalPoints={sc.total}
             breakdown={`R1: ${sc.r1 ?? '—'} pts · R2: ${sc.r2 ?? '—'} pts`}
-            rankInfo={rankInfo}
-            showRank
           />
           <RgFigure
             src="/img/refactoring-guru/problema-spam.png"
@@ -471,7 +468,7 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
             caption="Enviando spam"
             className="rg-card-student-thumb"
           />
-          <p className="hint">Veja a comparação entre as rodadas 1 e 2 e o placar no telão.</p>
+          <p className="hint">Veja a comparação entre as rodadas 1 e 2 no telão.</p>
           <RgCredit compact />
         </RetroStage>
       )
@@ -504,6 +501,8 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
       return <ObserverBuilder ctx={ctx} />
     case 'mural':
       return <MuralAluno room={room} />
+    case 'podio':
+      return <StudentPodium ctx={ctx} />
     case 'relatorio':
       return (
         <>
@@ -523,21 +522,15 @@ function StudentScoreBox({
   roundPoints,
   totalPoints,
   breakdown,
-  rankInfo,
-  showRank = false,
-  showChampionStar = false,
 }: {
   roundLabel: string
   roundPoints: number | null
   totalPoints: number
   breakdown?: string
-  rankInfo?: { rank: number; total: number; isLeader: boolean } | null
-  showRank?: boolean
-  showChampionStar?: boolean
 }) {
   return (
     <div className="student-score-box retro-score-box">
-      <div className={`student-score-grid ${showRank ? 'student-score-grid-3' : ''}`}>
+      <div className="student-score-grid">
         <div>
           <small>Pontos ({roundLabel})</small>
           <strong className="retro-score-val">{roundPoints === null ? '—' : `${roundPoints} PTS`}</strong>
@@ -546,28 +539,6 @@ function StudentScoreBox({
           <small>Total acumulado</small>
           <strong className="retro-score-val">{totalPoints} PTS</strong>
         </div>
-        {showRank && (
-          <div>
-            <small>Posição no placar</small>
-            <strong className="retro-score-val retro-rank-val">
-              {rankInfo ? (
-                <>
-                  {rankInfo.isLeader && (
-                    <PixelSprite art={TROFEU} palette={SPRITE_PALETTE} scale={1} title="Troféu de 1º lugar" />
-                  )}
-                  {showChampionStar && rankInfo.isLeader && (
-                    <PixelSprite art={ESTRELA} palette={SPRITE_PALETTE} scale={1} title="Estrela de campeão" />
-                  )}
-                  <span>
-                    {rankInfo.rank}º/{rankInfo.total}
-                  </span>
-                </>
-              ) : (
-                '—'
-              )}
-            </strong>
-          </div>
-        )}
       </div>
       {breakdown && <p className="hint student-score-breakdown">{breakdown}</p>}
       <p className="score-rule">{SCORE_RULE_SUMMARY}</p>
@@ -612,7 +583,7 @@ function Round1Game({ ctx }: { ctx: Ctx }) {
   const [pendingPurchase, setPendingPurchase] = useState(false)
   const { busy, err, send } = useSender(submit)
 
-  const finalResult = bought ?? (confirmed && confirmed.atraso_ms !== null ? confirmed : null)
+  const finalResult = (confirmed && confirmed.atraso_ms !== null ? confirmed : null) ?? bought
 
   useAutoSend(locked && !mine.r1 && !bought && !pendingPurchase, room.timer_started_at, () =>
     send('r1', { visitas: visitasRef.current, atraso_ms: null }),
@@ -704,7 +675,7 @@ function Round2Game({ ctx }: { ctx: Ctx }) {
   const nonNebulaCount = visible.filter((e) => !e.product.target).length
 
   const confirmed = mine.r2 ? round2(mine.r2.payload) : null
-  const done = picked ?? confirmed
+  const done = confirmed ?? picked
 
   const prevVisibleCount = useRef(waiting ? 0 : visible.length)
   useEffect(() => {
@@ -927,7 +898,7 @@ function Round3Game({ ctx }: { ctx: Ctx }) {
   const alertedIdRef = useRef<string | null>(null)
   const { busy, err, send } = useSender(submit)
 
-  const finalResult = bought ?? (confirmed && confirmed.atraso_ms !== null ? confirmed : null)
+  const finalResult = (confirmed && confirmed.atraso_ms !== null ? confirmed : null) ?? bought
 
   // Evento do produto assinado, se ele chegou DEPOIS da assinatura (sem desacoplamento de tempo!).
   const subEvent = subState.id ? schedule.events.find((e) => e.product.id === subState.id) : undefined
@@ -1148,21 +1119,11 @@ function Round3Game({ ctx }: { ctx: Ctx }) {
 }
 
 function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
-  const { room, me, mine, submit, gameScores } = ctx
+  const { room, me, mine, submit } = ctx
   const d1 = mine.r1 ? round1(mine.r1.payload) : null
   const d2 = mine.r2 ? round2(mine.r2.payload) : null
   const d3 = mine.r3 ? round3(mine.r3.payload) : null
   const sc = scoreStudentGame(Object.values(mine), 'r3')
-  const board = buildLeaderboard(gameScores.rows, gameScores.names, 'r3')
-  const rankInfo = computeStudentRank(board, me.user_id)
-  const playedWinRef = useRef(false)
-
-  useEffect(() => {
-    if (!playedWinRef.current && sc.total > 0) {
-      playedWinRef.current = true
-      beep('win')
-    }
-  }, [sc.total])
 
   const [answer, setAnswer] = useDraft(
     `chegou:${me.user_id}:${room.code}:voto`,
@@ -1173,7 +1134,7 @@ function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
 
   return (
     <>
-      <RetroStage kicker="Resultado final · 3 rodadas" title="SEU PLACAR FINAL">
+      <RetroStage kicker="Resultado · Rodada 3 — Assinatura" title="SEU DESEMPENHO NO JOGO">
         <ul className="report-game-list">
           <li>
             <b>Rodada 1 — Ir à loja:</b>{' '}
@@ -1197,9 +1158,6 @@ function Round3ResultAndVote({ ctx }: { ctx: Ctx }) {
           roundPoints={sc.r3}
           totalPoints={sc.total}
           breakdown={`R1: ${sc.r1 ?? '—'} · R2: ${sc.r2 ?? '—'} · R3: ${sc.r3 ?? '—'}`}
-          rankInfo={rankInfo}
-          showRank
-          showChampionStar
         />
       </RetroStage>
       <Sheet title={VOTO.pergunta}>
@@ -1438,12 +1396,22 @@ function Station3Form({ ctx }: { ctx: Ctx }) {
 
 function StationFeedback({ ctx }: { ctx: Ctx }) {
   const { room, mine } = ctx
+  const myRows = Object.values(mine)
+
   if (room.phase === 'e1_resultado') {
     const sub = mine.e1
     const ans = station1(sub?.payload)
     const hits = sub ? scoreE1(sub.payload) : 0
+    const pts = sub ? scoreE1Points(sub.payload) : 0
+    const accumulated = scoreStudentLesson(myRows, 'e1').total
     return (
       <Sheet title={ESTACAO1.titulo}>
+        <div className="station-score-banner">
+          <strong className="station-score-pts">+{pts} pts</strong>
+          <span className="station-score-total">
+            Total acumulado na aula: <b>{accumulated} pts</b>
+          </span>
+        </div>
         <p className="answer-key">
           {sub ? `Você acertou ${hits} de ${ESTACAO1.perguntas.length} papéis.` : 'Sem envio registrado.'}
         </p>
@@ -1473,8 +1441,16 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
   if (room.phase === 'e2_resultado') {
     const sub = mine.e2
     const g = gradeE2(sub?.payload)
+    const pts = sub ? scoreE2Points(sub.payload) : 0
+    const accumulated = scoreStudentLesson(myRows, 'e2').total
     return (
       <Sheet title={ESTACAO2.titulo}>
+        <div className="station-score-banner">
+          <strong className="station-score-pts">+{pts} pts</strong>
+          <span className="station-score-total">
+            Total acumulado na aula: <b>{accumulated} pts</b>
+          </span>
+        </div>
         <p className="answer-key">
           {!sub
             ? 'Sem envio registrado.'
@@ -1492,8 +1468,16 @@ function StationFeedback({ ctx }: { ctx: Ctx }) {
 
   const sub = mine.e3
   const ok = correctE3(sub?.payload)
+  const pts = sub ? scoreE3Points(sub.payload) : 0
+  const accumulated = scoreStudentLesson(myRows, 'e3').total
   return (
     <Sheet title={ESTACAO3.titulo}>
+      <div className="station-score-banner">
+        <strong className="station-score-pts">+{pts} pts</strong>
+        <span className="station-score-total">
+          Total acumulado na aula: <b>{accumulated} pts</b>
+        </span>
+      </div>
       <p className="answer-key">{!sub ? 'Sem envio registrado.' : ok ? '✔ Correto' : '✘ Reveja sua escolha'}</p>
       <p>{ESTACAO3.explicacao}</p>
       <p>
@@ -1620,6 +1604,11 @@ function ObserverBuilder({ ctx }: { ctx: Ctx }) {
             }}
             label="Publicar no mural"
           />
+          {mine.encomenda && scoreEncomendaPoints(mine.encomenda.payload) > 0 && (
+            <p className="station-score-note">
+              Modelo publicado no mural: <b>+{scoreEncomendaPoints(mine.encomenda.payload)} pts</b>
+            </p>
+          )}
         </div>
       </div>
       <Status locked={locked} error={err} />
@@ -1670,6 +1659,75 @@ function MuralAluno({ room }: { room: Room }) {
       </div>
       <Code>{generateObserverSkeleton(order)}</Code>
     </Sheet>
+  )
+}
+
+function StudentPodium({ ctx }: { ctx: Ctx }) {
+  const { me, mine, lessonScores } = ctx
+  const myScore = scoreStudentLesson(Object.values(mine))
+  const board = scoreLesson(lessonScores.rows, lessonScores.names)
+  const rankInfo = computeStudentRank(board, me.user_id)
+  const playedWinRef = useRef(false)
+
+  useEffect(() => {
+    if (!playedWinRef.current && myScore.total > 0) {
+      playedWinRef.current = true
+      beep('win')
+    }
+  }, [myScore.total])
+
+  const fmt = (v: number | null) => (v === null ? '—' : `${v} pts`)
+
+  return (
+    <RetroStage kicker="Pódio final · Aula inteira" title="SEU RESULTADO FINAL" showHorizon className="student-podio">
+      <div className="student-podio-hero">
+        <div className="student-podio-sprites" aria-hidden="true">
+          {rankInfo?.isLeader && <PixelSprite art={ESTRELA} palette={SPRITE_PALETTE} scale={2} title="" />}
+          <PixelSprite art={HEROI_BAIXO_A} palette={HEROI_PALETTE} scale={3} title="" />
+          {rankInfo && rankInfo.rank <= 3 && myScore.total > 0 && (
+            <PixelSprite art={TROFEU} palette={SPRITE_PALETTE} scale={2} title="" />
+          )}
+        </div>
+        <p className="student-podio-rank-msg">
+          {!lessonScores.loaded
+            ? 'Calculando sua posição…'
+            : rankInfo
+              ? `Você ficou em ${rankInfo.rank}º de ${rankInfo.total}`
+              : 'Sem envios pontuados registrados.'}
+        </p>
+        {rankInfo?.isLeader && <span className="podio-champ-tag">Campeão</span>}
+        <p className="student-podio-total">{myScore.total} PTS</p>
+      </div>
+
+      <div className="student-score-box retro-score-box student-podio-breakdown-box">
+        <ul className="student-podio-list">
+          <li>
+            <span>Jogo “Chegou?” (R1/R2/R3)</span>
+            <b>
+              {myScore.jogo} pts ({myScore.r1 ?? '—'}/{myScore.r2 ?? '—'}/{myScore.r3 ?? '—'})
+            </b>
+          </li>
+          <li>
+            <span>Estação 1 — Papéis</span>
+            <b>{fmt(myScore.e1)}</b>
+          </li>
+          <li>
+            <span>Estação 2 — Pesquisa (JCR)</span>
+            <b>{fmt(myScore.e2)}</b>
+          </li>
+          <li>
+            <span>Estação 3 — Avaliar</span>
+            <b>{fmt(myScore.e3)}</b>
+          </li>
+          <li>
+            <span>Encomenda — Seu Observer</span>
+            <b>{fmt(myScore.encomenda)}</b>
+          </li>
+        </ul>
+        <p className="hint student-score-breakdown">{formatLessonBreakdown(myScore)}</p>
+        <p className="score-rule">{SCORE_RULE_SUMMARY}</p>
+      </div>
+    </RetroStage>
   )
 }
 

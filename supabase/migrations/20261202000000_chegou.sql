@@ -148,7 +148,7 @@ create table public.rooms (
     'r1', 'r1_resultado', 'r2', 'r2_resultado', 'r3', 'r3_resultado',
     'diagnostico', 'palpite', 'objetivo',
     'e1', 'e1_resultado', 'e2', 'e2_resultado', 'e3', 'e3_resultado',
-    'encomenda', 'mural', 'relatorio'
+    'encomenda', 'mural', 'podio', 'relatorio'
   ))
 );
 
@@ -190,6 +190,163 @@ begin
   new.updated_at := now();
   return new;
 end $$;
+
+-- Mapeamento passo -> fase atual da sala (espelha src/lib/phases.ts).
+-- Não bloqueia por timer esgotado porque o auto-envio ocorre na mesma fase logo após o fim do tempo.
+create function public.step_allowed_in_phase(p_step text, p_phase text) returns boolean
+language sql immutable set search_path = '' as $$
+  select case p_step
+    when 'palavra'   then p_phase = 'palavra'
+    when 'r1'        then p_phase = 'r1'
+    when 'r2'        then p_phase = 'r2'
+    when 'r3'        then p_phase = 'r3'
+    when 'voto'      then p_phase = 'r3_resultado'
+    when 'palpite'   then p_phase = 'palpite'
+    when 'e1'        then p_phase = 'e1'
+    when 'e2'        then p_phase = 'e2'
+    when 'e3'        then p_phase = 'e3'
+    when 'encomenda' then p_phase = 'encomenda'
+    else false
+  end;
+$$;
+
+-- Garante envio apenas na fase certa e calcula atraso_ms no servidor para r1/r2/r3.
+-- Regras para compras (r1/r2/r3):
+--   * decorrido_servidor_ms = coalesce(timer_paused_at, now()) - timer_started_at
+--   * atraso_ms = clamp(0..600000, decorrido_servidor_ms - chegada_alvo_ms)
+--   * Em UPDATE, se o envio anterior já tinha compra carimbada, mantém o atraso_ms carimbado.
+--   * Se a sala não tiver chegadaAlvoMs gravada, o timer não estiver iniciado (nulo ou aguardando
+--     ▶ Iniciar com timer_paused_at <= timer_started_at), ou o envio chegar mais de 500 ms antes
+--     de chegada_alvo_ms (tolerância de sincronização de relógio), a compra é rejeitada
+--     (atraso_ms := null e, na r2, certo := false).
+create function public.guard_submission() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  v_room        record;
+  v_arrival_raw jsonb;
+  v_arrival_ms  numeric;
+  v_elapsed_ms  numeric;
+  v_delay_ms    integer;
+  v_is_purchase boolean := false;
+  v_old_stamped jsonb;
+  v_valid_clock boolean := false;
+begin
+  if tg_op = 'UPDATE' then
+    if new.room_code is distinct from old.room_code or new.step is distinct from old.step then
+      raise exception 'Não é permitido alterar sala ou passo de um envio existente.'
+        using errcode = 'P0001';
+    end if;
+  end if;
+
+  -- Passos desconhecidos seguem para a constraint submissions_step_valid (23514).
+  if new.step is null or new.step not in (
+    'palavra', 'r1', 'r2', 'r3', 'voto', 'palpite', 'e1', 'e2', 'e3', 'encomenda'
+  ) then
+    return new;
+  end if;
+
+  select r.phase, r.timer_started_at, r.timer_paused_at, r.data
+    into v_room
+  from public.rooms r
+  where r.code = new.room_code;
+
+  if not found then
+    raise exception 'Sala "%" não encontrada.', new.room_code
+      using errcode = '23503';
+  end if;
+
+  if not public.step_allowed_in_phase(new.step, v_room.phase) then
+    raise exception 'Envio do passo "%" não é permitido na fase atual "%".', new.step, v_room.phase
+      using errcode = 'P0001';
+  end if;
+
+  -- Payloads inválidos seguem intactos para as constraints NOT NULL (23502) e payload_valid (23514).
+  if new.payload is null or public.payload_valid(new.step, new.payload) is not true then
+    return new;
+  end if;
+
+  if new.step not in ('r1', 'r2', 'r3') then
+    return new;
+  end if;
+
+  if new.step = 'r1' then
+    v_is_purchase := jsonb_typeof(new.payload->'atraso_ms') = 'number';
+  elsif new.step = 'r2' then
+    if (new.payload->>'certo')::boolean is true then
+      v_is_purchase := true;
+    else
+      new.payload := jsonb_set(new.payload, '{atraso_ms}', 'null'::jsonb);
+      return new;
+    end if;
+  elsif new.step = 'r3' then
+    if jsonb_typeof(new.payload->'atraso_ms') = 'number' then
+      if new.payload->>'assinou' = 'nebula' then
+        v_is_purchase := true;
+      else
+        new.payload := jsonb_set(new.payload, '{atraso_ms}', 'null'::jsonb);
+        return new;
+      end if;
+    end if;
+  end if;
+
+  if not v_is_purchase then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    if new.step = 'r2' then
+      if (old.payload->>'certo')::boolean is true and jsonb_typeof(old.payload->'atraso_ms') = 'number' then
+        v_old_stamped := old.payload->'atraso_ms';
+      end if;
+    elsif new.step = 'r3' then
+      if old.payload->>'assinou' = 'nebula' and jsonb_typeof(old.payload->'atraso_ms') = 'number' then
+        v_old_stamped := old.payload->'atraso_ms';
+      end if;
+    else
+      if jsonb_typeof(old.payload->'atraso_ms') = 'number' then
+        v_old_stamped := old.payload->'atraso_ms';
+      end if;
+    end if;
+
+    if v_old_stamped is not null then
+      new.payload := jsonb_set(new.payload, '{atraso_ms}', v_old_stamped);
+      return new;
+    end if;
+  end if;
+
+  v_arrival_raw := v_room.data->'chegadaAlvoMs'->new.step;
+  if jsonb_typeof(v_arrival_raw) = 'number' then
+    v_arrival_ms := (v_arrival_raw::text)::numeric;
+  end if;
+
+  if v_arrival_ms is not null
+     and v_arrival_ms between -600000 and 600000
+     and v_room.timer_started_at is not null
+     and (v_room.timer_paused_at is null or v_room.timer_paused_at > v_room.timer_started_at) then
+    v_elapsed_ms := extract(epoch from (coalesce(v_room.timer_paused_at, now()) - v_room.timer_started_at)) * 1000;
+    if v_elapsed_ms >= v_arrival_ms - 500 then
+      v_valid_clock := true;
+      v_delay_ms := least(600000::numeric, greatest(0::numeric, round(v_elapsed_ms - v_arrival_ms)))::integer;
+    end if;
+  end if;
+
+  if v_valid_clock then
+    new.payload := jsonb_set(new.payload, '{atraso_ms}', to_jsonb(v_delay_ms));
+  else
+    new.payload := jsonb_set(new.payload, '{atraso_ms}', 'null'::jsonb);
+    if new.step = 'r2' then
+      new.payload := jsonb_set(new.payload, '{certo}', 'false'::jsonb);
+      if new.payload ? 'comprou' then
+        new.payload := jsonb_set(new.payload, '{comprou}', 'false'::jsonb);
+      end if;
+    end if;
+  end if;
+
+  return new;
+end $$;
+
+create trigger submissions_guard before insert or update on public.submissions
+for each row execute function public.guard_submission();
 
 create trigger submissions_touch before update on public.submissions
 for each row execute function public.touch_updated_at();
@@ -240,11 +397,30 @@ for each row execute function public.stamp_room_clock();
 create function public.server_now() returns timestamptz
 language sql stable set search_path = '' as $$ select now() $$;
 
+-- Verifica se o usuário autenticado é professor ou aluno da sala.
+-- security definer evita recursão ao ser usada na política de SELECT da tabela players.
+create function public.is_room_member(p_room_code text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from public.rooms r
+    where r.code = p_room_code
+      and r.host_id = (select auth.uid())
+  ) or exists (
+    select 1
+    from public.players p
+    where p.room_code = p_room_code
+      and p.user_id = (select auth.uid())
+  );
+$$;
+
 -- RLS e políticas de acesso.
 alter table public.rooms       enable row level security;
 alter table public.players     enable row level security;
 alter table public.submissions enable row level security;
 
+-- Salas só guardam estado público da aula (fase, timer e metadados sem dados pessoais);
+-- qualquer autenticado pode ler para validar o código da sala antes de entrar.
 create policy "salas visíveis" on public.rooms
   for select to authenticated using (true);
 create policy "professor cria sala" on public.rooms
@@ -253,16 +429,17 @@ create policy "professor controla sala" on public.rooms
   for update to authenticated
   using (host_id = (select auth.uid())) with check (host_id = (select auth.uid()));
 
-create policy "jogadores visíveis" on public.players
-  for select to authenticated using (true);
+-- Permite ler a própria linha (necessário no upsert de entrada em players) ou colegas/alunos da sala.
+create policy "jogadores visíveis na sala" on public.players
+  for select to authenticated using (user_id = (select auth.uid()) or public.is_room_member(room_code));
 create policy "aluno entra" on public.players
   for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "aluno renomeia" on public.players
   for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-create policy "envios visíveis" on public.submissions
-  for select to authenticated using (true);
+create policy "envios visíveis na sala" on public.submissions
+  for select to authenticated using (public.is_room_member(room_code));
 create policy "aluno envia" on public.submissions
   for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "aluno reenvia" on public.submissions
@@ -271,6 +448,8 @@ create policy "aluno reenvia" on public.submissions
 
 grant select, insert, update on public.rooms, public.players, public.submissions to authenticated;
 grant execute on function public.server_now() to authenticated, anon;
+revoke all on function public.is_room_member(text) from public;
+grant execute on function public.is_room_member(text) to authenticated;
 
 -- Publicação Realtime para sincronizar salas, jogadores e envios.
 alter publication supabase_realtime add table public.rooms, public.players, public.submissions;

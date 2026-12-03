@@ -11,7 +11,7 @@ import {
   TeoriaObserver,
 } from '../components/docs'
 import { ClassReport } from '../components/Reports'
-import { ArcadeScore } from '../components/retro/ArcadeScore'
+import { FinalPodium } from '../components/retro/FinalPodium'
 import { prefersReducedMotion } from '../components/retro/fx'
 import { PixelSprite } from '../components/retro/PixelSprite'
 import { RetroStage } from '../components/retro/RetroStage'
@@ -25,7 +25,6 @@ import { AULA, ENCOMENDA, ESTACAO1, ESTACAO2, ESTACAO3, FALAS, PALAVRA, PALPITE,
 import { generateObserverSkeleton } from '../lib/encomenda'
 import {
   analyzeR1Tradeoff,
-  buildLeaderboard,
   buildR2Schedule,
   buildR3Schedule,
   computeElapsedMs,
@@ -38,6 +37,7 @@ import {
   summarizeR3,
   TARGET_PRODUCT_ID,
 } from '../lib/game'
+import { isLocalOrigin, LOCAL_ORIGIN_WARNING } from '../lib/origin'
 import {
   orderPayload,
   payloadString,
@@ -50,7 +50,7 @@ import {
   votePayload,
 } from '../lib/payload'
 import { PHASES, type PhaseId, phaseIndex, phaseOf } from '../lib/phases'
-import { correctE1 } from '../lib/report'
+import { correctE1, scoreLesson } from '../lib/report'
 import {
   goToPhase,
   type Player,
@@ -192,7 +192,9 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
       room.phase === 'r3' ||
       room.phase === 'diagnostico' ||
       room.phase === 'objetivo' ||
-      room.phase === 'e3'
+      room.phase === 'e3' ||
+      room.phase === 'podio' ||
+      (room.phase === 'mural' && Boolean(room.data.mural?.revealPlatform))
     return (
       <div className={`host host-telao ${isFit ? 'host-fit' : ''}`}>
         <div className="projection-top">
@@ -222,6 +224,11 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
     <div className="host control-panel">
       {top}
       <section className="control-body">
+        {isLocalOrigin(window.location.hostname) && (
+          <p className="local-origin-warning local-origin-warning-sm" role="alert">
+            {LOCAL_ORIGIN_WARNING}
+          </p>
+        )}
         <p className="teacher-note">
           <b>Diga:</b> {FALAS[room.phase]}
         </p>
@@ -289,18 +296,18 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
             <button
               type="button"
               disabled={busy}
-              onClick={() => act(() => setTimer(code, (remaining ?? 0) + 15, paused))}
+              onClick={() => act(() => setTimer(code, (remaining ?? 0) + 15, paused, false, room))}
             >
               +15 s
             </button>
             <button
               type="button"
               disabled={busy}
-              onClick={() => act(() => setTimer(code, phase.timer ?? 60, true, true))}
+              onClick={() => act(() => setTimer(code, phase.timer ?? 60, true, true, room))}
             >
               Reiniciar timer
             </button>
-            <button type="button" disabled={busy} onClick={() => act(() => setTimer(code, 0))}>
+            <button type="button" disabled={busy} onClick={() => act(() => setTimer(code, 0, false, false, room))}>
               Encerrar tempo
             </button>
           </>
@@ -330,6 +337,11 @@ function Stage({ ctx }: { ctx: Ctx }) {
         <div className="split results-split abertura-split">
           <AberturaLoja />
           <RetroStage kicker="Entrem na loja" title="Escaneie ou abra o link" className="join-panel retro-join-panel">
+            {isLocalOrigin(window.location.hostname) && (
+              <p className="local-origin-warning" role="alert">
+                {LOCAL_ORIGIN_WARNING}
+              </p>
+            )}
             <QR value={studentUrl} size={220} />
             <p className="join-url">{studentUrl.replace(/^https?:\/\//, '')}</p>
             <Counter done={total} total={total} label="clientes na loja" />
@@ -451,6 +463,8 @@ function Stage({ ctx }: { ctx: Ctx }) {
     }
     case 'mural':
       return <Mural ctx={ctx} />
+    case 'podio':
+      return <FinalPodium entries={scoreLesson(subs, names)} />
     case 'relatorio':
       return <ClassReport rows={subs} names={names} />
     default:
@@ -642,138 +656,124 @@ function HostR1Result({ ctx }: { ctx: Ctx }) {
   const entries = namedSubs(ctx.subs, 'r1', ctx.names)
   const s = summarizeR1(entries)
   const tradeoff = analyzeR1Tradeoff(entries)
-  const board = buildLeaderboard(ctx.subs, ctx.names, 'r1')
   return (
-    <div className="split results-split">
-      <RetroStage kicker="Rodada 1 — Ir à loja" title="RODADA 1 · CUSTO DE PERGUNTAR" className="result-sheet">
-        <div className="cards2 stat-grid result-stats-grow">
-          <article className="stat-card retro-stat-card">
-            <small>Visitas perdidas (média)</small>
-            <p className="big-number">{formatAvg(s.mediaVisitas)}</p>
-            <p className="hint">
-              Máximo: {s.maxVisitas ?? '—'} · Total na turma: {s.totalVisitas}
-            </p>
-          </article>
-          <article className="stat-card retro-stat-card">
-            <small>Atraso médio</small>
-            <p className="big-number">{formatDelay(s.mediaAtrasoMs)}</p>
-            <p className="hint">
-              Compraram: {s.compraram}/{s.total} · Não compraram: {s.naoCompraram}
-            </p>
-          </article>
-        </div>
-        <div className="result-insight-row">
-          <div className="tradeoff-card retro-tradeoff-card">
-            <small className="tradeoff-kicker">Visitando a loja · Trade-off</small>
-            {tradeoff.hasData && (
-              <div className="tradeoff-pills">
-                <span>
-                  <b>Mais visitas:</b> {formatAvg(tradeoff.maisVisitas.mediaVisitas)} visitas →{' '}
-                  {formatDelay(tradeoff.maisVisitas.mediaAtrasoMs)}
-                </span>
-                <span>
-                  <b>Menos visitas:</b> {formatAvg(tradeoff.menosVisitas.mediaVisitas)} visitas →{' '}
-                  {formatDelay(tradeoff.menosVisitas.mediaAtrasoMs)}
-                </span>
-              </div>
-            )}
-            <p className="tradeoff-text">{tradeoff.summary}</p>
-          </div>
-          <RgFigure
-            src="/img/refactoring-guru/problema-visitar-loja.png"
-            alt="Ilustração do cliente indo e voltando à loja várias vezes"
-            caption="Visitando a loja"
-            className="rg-card-thumb"
-          />
-        </div>
-        {s.podio.length > 0 && (
-          <p className="hint fastest-line">
-            <b>Mais rápidos:</b>{' '}
-            {s.podio.map((p, i) => `${i + 1}º ${p.name} (${formatDelay(p.atraso_ms)})`).join(' · ')}
+    <RetroStage
+      kicker="Rodada 1 — Ir à loja"
+      title="RODADA 1 · CUSTO DE PERGUNTAR"
+      className="result-sheet r1-result-sheet"
+    >
+      <div className="cards2 stat-grid result-stats-grow">
+        <article className="stat-card retro-stat-card">
+          <small>Visitas perdidas (média)</small>
+          <p className="big-number">{formatAvg(s.mediaVisitas)}</p>
+          <p className="hint">
+            Máximo: {s.maxVisitas ?? '—'} · Total na turma: {s.totalVisitas}
           </p>
-        )}
-        <RgCredit compact />
-      </RetroStage>
-      <RetroStage kicker="Placar acumulado · Top 5" title="PLACAR · RODADA 1" className="result-sheet">
-        <ArcadeScore entries={board} upTo="r1" />
-      </RetroStage>
-    </div>
+        </article>
+        <article className="stat-card retro-stat-card">
+          <small>Atraso médio</small>
+          <p className="big-number">{formatDelay(s.mediaAtrasoMs)}</p>
+          <p className="hint">
+            Compraram: {s.compraram}/{s.total} · Não compraram: {s.naoCompraram}
+          </p>
+        </article>
+      </div>
+      <div className="result-insight-row result-insight-grow r1-insight-row">
+        <div className="tradeoff-card retro-tradeoff-card">
+          <small className="tradeoff-kicker">Visitando a loja · Trade-off</small>
+          {tradeoff.hasData && (
+            <div className="tradeoff-pills">
+              <span>
+                <b>Mais visitas:</b> {formatAvg(tradeoff.maisVisitas.mediaVisitas)} visitas →{' '}
+                {formatDelay(tradeoff.maisVisitas.mediaAtrasoMs)}
+              </span>
+              <span>
+                <b>Menos visitas:</b> {formatAvg(tradeoff.menosVisitas.mediaVisitas)} visitas →{' '}
+                {formatDelay(tradeoff.menosVisitas.mediaAtrasoMs)}
+              </span>
+            </div>
+          )}
+          <p className="tradeoff-text">{tradeoff.summary}</p>
+        </div>
+        <RgFigure
+          src="/img/refactoring-guru/problema-visitar-loja.png"
+          alt="Ilustração do cliente indo e voltando à loja várias vezes"
+          caption="Visitando a loja"
+          className="rg-card-thumb rg-card-thumb-lg"
+        />
+      </div>
+      <RgCredit compact />
+    </RetroStage>
   )
 }
 
 function HostR2Result({ ctx }: { ctx: Ctx }) {
   const s1 = summarizeR1(namedSubs(ctx.subs, 'r1', ctx.names))
   const s2 = summarizeR2(namedSubs(ctx.subs, 'r2', ctx.names))
-  const board = buildLeaderboard(ctx.subs, ctx.names, 'r2')
   return (
-    <div className="split results-split">
-      <RetroStage
-        kicker="Rodada 2 — A loja avisa todo mundo"
-        title="RODADA 2 · O PREÇO DO SPAM"
-        className="result-sheet"
-      >
-        <div className="cards2 stat-grid">
-          <article className="stat-card retro-stat-card">
-            <small>Avisos inúteis (média)</small>
-            <p className="big-number">{formatAvg(s2.mediaInuteis)}</p>
-            <p className="hint">Total de ruído na turma: {s2.totalInuteis}</p>
-          </article>
-          <article className="stat-card retro-stat-card">
-            <small>Atraso médio (certos)</small>
-            <p className="big-number">{formatDelay(s2.mediaAtrasoMs)}</p>
-            <p className="hint">
-              Compraram errado: {s2.compraramErrado} · Não compraram: {s2.naoCompraram}
-            </p>
-          </article>
+    <RetroStage
+      kicker="Rodada 2 — A loja avisa todo mundo"
+      title="RODADA 2 · O PREÇO DO SPAM"
+      className="result-sheet r2-result-sheet"
+    >
+      <div className="cards2 stat-grid">
+        <article className="stat-card retro-stat-card">
+          <small>Avisos inúteis (média)</small>
+          <p className="big-number">{formatAvg(s2.mediaInuteis)}</p>
+          <p className="hint">Total de ruído na turma: {s2.totalInuteis}</p>
+        </article>
+        <article className="stat-card retro-stat-card">
+          <small>Atraso médio (certos)</small>
+          <p className="big-number">{formatDelay(s2.mediaAtrasoMs)}</p>
+          <p className="hint">
+            Compraram errado: {s2.compraramErrado} · Não compraram: {s2.naoCompraram}
+          </p>
+        </article>
+      </div>
+      <div className="result-insight-row result-insight-grow r2-insight-row">
+        <div className="stat-card retro-stat-card compare-card">
+          <h3>Rodada 1 vs Rodada 2</h3>
+          <table className="compare-table">
+            <thead>
+              <tr>
+                <th>Métrica</th>
+                <th>1. Ir à loja</th>
+                <th>2. A loja avisa todo mundo</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Visitas perdidas (média)</td>
+                <td>{formatAvg(s1.mediaVisitas)}</td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <td>Avisos inúteis (média)</td>
+                <td>0</td>
+                <td>{formatAvg(s2.mediaInuteis)}</td>
+              </tr>
+              <tr>
+                <td>Atraso médio</td>
+                <td>{formatDelay(s1.mediaAtrasoMs)}</td>
+                <td>{formatDelay(s2.mediaAtrasoMs)}</td>
+              </tr>
+              <tr>
+                <td>Compraram errado</td>
+                <td>0</td>
+                <td>{s2.compraramErrado}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <div className="result-insight-row result-insight-grow">
-          <div className="stat-card retro-stat-card compare-card">
-            <h3>Rodada 1 vs Rodada 2</h3>
-            <table className="compare-table">
-              <thead>
-                <tr>
-                  <th>Métrica</th>
-                  <th>1. Ir à loja</th>
-                  <th>2. A loja avisa todo mundo</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Visitas perdidas (média)</td>
-                  <td>{formatAvg(s1.mediaVisitas)}</td>
-                  <td>0</td>
-                </tr>
-                <tr>
-                  <td>Avisos inúteis (média)</td>
-                  <td>0</td>
-                  <td>{formatAvg(s2.mediaInuteis)}</td>
-                </tr>
-                <tr>
-                  <td>Atraso médio</td>
-                  <td>{formatDelay(s1.mediaAtrasoMs)}</td>
-                  <td>{formatDelay(s2.mediaAtrasoMs)}</td>
-                </tr>
-                <tr>
-                  <td>Compraram errado</td>
-                  <td>0</td>
-                  <td>{s2.compraramErrado}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <RgFigure
-            src="/img/refactoring-guru/problema-spam.png"
-            alt="Ilustração da loja enviando avisos para todas as casas"
-            caption="Enviando spam"
-            className="rg-card-thumb"
-          />
-        </div>
-        <RgCredit compact />
-      </RetroStage>
-      <RetroStage kicker="Placar acumulado · Top 5" title="PLACAR · R1 + R2" className="result-sheet">
-        <ArcadeScore entries={board} upTo="r2" />
-      </RetroStage>
-    </div>
+        <RgFigure
+          src="/img/refactoring-guru/problema-spam.png"
+          alt="Ilustração da loja enviando avisos para todas as casas"
+          caption="Enviando spam"
+          className="rg-card-thumb rg-card-thumb-lg"
+        />
+      </div>
+      <RgCredit compact />
+    </RetroStage>
   )
 }
 
@@ -781,7 +781,6 @@ function HostR3Result({ ctx }: { ctx: Ctx }) {
   const s1 = summarizeR1(namedSubs(ctx.subs, 'r1', ctx.names))
   const s2 = summarizeR2(namedSubs(ctx.subs, 'r2', ctx.names))
   const s3 = summarizeR3(namedSubs(ctx.subs, 'r3', ctx.names))
-  const board = buildLeaderboard(ctx.subs, ctx.names, 'r3')
   const votes = ctx.subs.filter((s) => s.step === 'voto')
   const parsedVotes = votes.map((s) => votePayload(s.payload))
 
@@ -800,10 +799,6 @@ function HostR3Result({ ctx }: { ctx: Ctx }) {
         r3Total={s3.total}
       />
       <div className="r3-bottom-grid">
-        <div className="stat-card retro-stat-card r3-board-card">
-          <h3 className="retro-subhead">Placar final · Top 5</h3>
-          <ArcadeScore entries={board} upTo="r3" highlightChampion compact />
-        </div>
         <div className="stat-card retro-stat-card r3-vote-card">
           <h3>{VOTO.pergunta}</h3>
           <div className="r3-vote-bars">

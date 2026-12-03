@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -10,11 +11,15 @@ import {
 import {
   cameraOrigin,
   type Direction,
+  DOOR,
   interactionDialog,
   isDoor,
+  minimapCorner,
+  minimapTilePx,
   nextPos,
   type Pos,
   START,
+  shopIndicator,
   VIEW_HEIGHT,
   VIEW_WIDTH,
   VILA_HEIGHT,
@@ -23,8 +28,8 @@ import {
 import { DialogBox } from './DialogBox'
 import { beep, prefersReducedMotion, unlockAudio } from './fx'
 import { PixelSprite } from './PixelSprite'
-import { HEROI_FRAMES, HEROI_PALETTE } from './sprites'
-import { MAP_PIXEL_H, MAP_PIXEL_W, renderVilaCanvas } from './vilaTiles'
+import { HEROI_FRAMES, HEROI_PALETTE, SHOP_ARROWS, SPRITE_PALETTE } from './sprites'
+import { MAP_PIXEL_H, MAP_PIXEL_W, renderVilaCanvas, renderVilaMinimapCanvas } from './vilaTiles'
 
 const STEP_MS = 130
 const JUMP_MS = 260
@@ -103,6 +108,7 @@ export function VilaGame({
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const minimapCanvasRef = useRef<HTMLCanvasElement | null>(null)
 
   const [tileSize, setTileSize] = useState<number>(() =>
     typeof window === 'undefined'
@@ -140,9 +146,10 @@ export function VilaGame({
   const onPurchaseRef = useRef(onPurchase)
   onPurchaseRef.current = onPurchase
 
-  // Renderiza o mapa estático UMA única vez
+  // Renderiza o mapa estático e o mini-mapa UMA única vez
   useEffect(() => {
     if (canvasRef.current) renderVilaCanvas(canvasRef.current)
+    if (minimapCanvasRef.current) renderVilaMinimapCanvas(minimapCanvasRef.current)
   }, [])
 
   // Mede largura disponível e recalcula escala da viewport (24px celular; 2× ou 3× desktop)
@@ -373,6 +380,33 @@ export function VilaGame({
   const heroArt = HEROI_FRAMES[facing][walkFrame]
   const controlsDisabled = !active || shopPhase !== 'idle'
 
+  const miniPx = minimapTilePx(tileSize)
+  const miniW = VILA_WIDTH * miniPx
+  const miniH = VILA_HEIGHT * miniPx
+  const miniMarkerSize = Math.max(4, miniPx + 2)
+  const miniCorner = minimapCorner(pos, cam, {
+    cols: (miniW + 16) / tileSize + 0.5,
+    rows: (miniH + 16) / tileSize + 0.5,
+  })
+  const indicator = shopIndicator(pos)
+  const arrowScale = tileSize >= 48 ? 3 : 2
+
+  const [liveShopText, setLiveShopText] = useState(() => indicator.ariaLabel)
+  const lastLiveKeyRef = useRef(`${indicator.visible}:${indicator.direction}`)
+  useEffect(() => {
+    const key = `${indicator.visible}:${indicator.direction}`
+    if (key !== lastLiveKeyRef.current) {
+      lastLiveKeyRef.current = key
+      setLiveShopText(indicator.ariaLabel)
+    }
+  }, [indicator.visible, indicator.direction, indicator.ariaLabel])
+
+  const viewportStyle = {
+    width: `${viewW}px`,
+    height: `${viewH}px`,
+    '--vila-mini-clear': `${miniW + 24}px`,
+  } as CSSProperties
+
   const dpadHandlers = (dir: Direction) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
       e.preventDefault()
@@ -412,7 +446,7 @@ export function VilaGame({
     <div className="vila-game" ref={wrapRef}>
       <section
         className="vila-viewport"
-        style={{ width: `${viewW}px`, height: `${viewH}px` }}
+        style={viewportStyle}
         data-pos={`${pos.x},${pos.y}`}
         data-facing={facing}
         data-shop-phase={shopPhase}
@@ -459,8 +493,82 @@ export function VilaGame({
           </div>
         </div>
 
+        <div
+          className={`vila-minimap vila-minimap-${miniCorner}`}
+          data-minimap-corner={miniCorner}
+          data-minimap-scale={miniPx}
+          aria-hidden="true"
+        >
+          <div className="vila-minimap-map" style={{ width: `${miniW}px`, height: `${miniH}px` }}>
+            <canvas
+              ref={minimapCanvasRef}
+              width={VILA_WIDTH}
+              height={VILA_HEIGHT}
+              className="vila-minimap-canvas"
+              style={{ width: `${miniW}px`, height: `${miniH}px` }}
+            />
+            <span
+              className="vila-minimap-cam"
+              style={{
+                width: `${VIEW_WIDTH * miniPx}px`,
+                height: `${VIEW_HEIGHT * miniPx}px`,
+                transform: `translate3d(${cam.x * miniPx}px, ${cam.y * miniPx}px, 0)`,
+                transition: moveMs > 0 ? `transform ${moveMs}ms linear` : 'none',
+              }}
+            />
+            <span
+              className="vila-minimap-door"
+              style={{
+                width: `${miniMarkerSize}px`,
+                height: `${miniMarkerSize}px`,
+                transform: `translate3d(${DOOR.x * miniPx + (miniPx - miniMarkerSize) / 2}px, ${DOOR.y * miniPx + (miniPx - miniMarkerSize) / 2}px, 0)`,
+              }}
+            />
+            <span
+              className="vila-minimap-hero"
+              style={{
+                width: `${miniMarkerSize}px`,
+                height: `${miniMarkerSize}px`,
+                transform: `translate3d(${pos.x * miniPx + (miniPx - miniMarkerSize) / 2}px, ${pos.y * miniPx + (miniPx - miniMarkerSize) / 2}px, 0)`,
+                transition: moveMs > 0 ? `transform ${moveMs}ms linear` : 'none',
+              }}
+            />
+          </div>
+        </div>
+
+        {indicator.visible && indicator.direction && (
+          <div
+            className={`vila-shop-arrow vila-shop-arrow-${indicator.direction.toLowerCase()}`}
+            data-shop-dir={indicator.direction}
+            data-shop-steps={indicator.steps}
+            role="note"
+            aria-label={indicator.ariaLabel}
+          >
+            <span className="vila-shop-arrow-glyph" aria-hidden="true">
+              <PixelSprite
+                art={SHOP_ARROWS[indicator.direction]}
+                palette={SPRITE_PALETTE}
+                scale={arrowScale}
+                title=""
+                className="vila-shop-arrow-sprite"
+              />
+            </span>
+            <span className="vila-shop-arrow-text" aria-hidden="true">
+              <strong className="vila-shop-arrow-label">LOJA</strong>
+              <span className="vila-shop-arrow-dist">{indicator.stepsText}</span>
+            </span>
+          </div>
+        )}
+
+        <span className="sr-only" aria-live="polite" aria-atomic="true">
+          {liveShopText}
+        </span>
+
         {statusOverlay && shopPhase === 'idle' && (
-          <div className="vila-status-banner" role="status">
+          <div
+            className={`vila-status-banner ${miniCorner === 'top-left' ? 'vila-status-banner-right' : ''}`.trim()}
+            role="status"
+          >
             {statusOverlay}
           </div>
         )}

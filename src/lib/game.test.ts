@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  adjustedTargetArrivalMs,
   analyzeR1Tradeoff,
   buildLeaderboard,
   buildR1Schedule,
@@ -24,6 +25,7 @@ import {
   summarizeR2,
   summarizeR3,
   TARGET_PRODUCT_ID,
+  targetArrivalMs,
 } from './game'
 
 describe('PRNG e roteiro determinístico', () => {
@@ -110,6 +112,34 @@ describe('relógio da rodada com pausa e retomada', () => {
     expect(roundSeedSalt({ data: {}, phase_started_at: 'P1', timer_started_at: 'T2' })).toBe('P1')
     expect(roundSeedSalt({ timer_started_at: 'T3' })).toBe('T3')
   })
+
+  it('retorna o instante de chegada do alvo e ajusta corretamente ao mexer no timer (+15 s / encerrar)', () => {
+    const salt = '2026-12-03T10:00:00.000Z'
+    const r1Arrival = targetArrivalMs('SAL01', 'r1', salt, 40)
+    const r2Arrival = targetArrivalMs('SAL01', 'r2', salt, 40)
+    const r3Arrival = targetArrivalMs('SAL01', 'r3', salt, 40)
+    expect(r1Arrival).toBe(buildR1Schedule('SAL01', salt, 40).arrivalMs)
+    expect(r2Arrival).toBe(buildR2Schedule('SAL01', salt, 40).nebulaAtMs)
+    expect(r3Arrival).toBe(buildR3Schedule('SAL01', salt, 40).nebulaAtMs)
+
+    const startMs = Date.parse(salt)
+    const room = {
+      code: 'SAL01',
+      phase: 'r1',
+      timer_seconds: 40,
+      timer_started_at: salt,
+      timer_paused_at: null,
+      data: { seed: salt, chegadaAlvoMs: { r1: r1Arrival } },
+    }
+    // +15 s antes da chegada (remaining=35 -> newSeconds=50): desloca chegada em +10 s relativo ao novo início
+    expect(adjustedTargetArrivalMs(room, 50, startMs + 5000, 40)).toBe(r1Arrival + 10000)
+    // +15 s após a chegada (aos 35 s): deslocamento fica negativo para manter o atraso real desde a chegada
+    expect(adjustedTargetArrivalMs(room, 20, startMs + 35000, 40)).toBe(r1Arrival - 35000)
+    // Encerrar tempo antes da chegada mantém a chegada positiva (impede compra indevida)
+    expect(adjustedTargetArrivalMs(room, 0, startMs + 5000, 40)).toBe(r1Arrival)
+    // Fase fora de r1/r2/r3 retorna null
+    expect(adjustedTargetArrivalMs({ ...room, phase: 'e1' }, 75, startMs + 5000, 60)).toBeNull()
+  })
 })
 
 describe('métricas do jogo', () => {
@@ -171,6 +201,10 @@ describe('pontuação do jogo e placar acumulado', () => {
     expect(speedBonus(10000)).toBe(0)
     expect(speedBonus(18000)).toBe(0)
     expect(SCORE_RULE_SUMMARY).toContain('+100')
+    expect(SCORE_RULE_SUMMARY).toContain('E1')
+    expect(SCORE_RULE_SUMMARY).toContain('E2')
+    expect(SCORE_RULE_SUMMARY).toContain('E3')
+    expect(SCORE_RULE_SUMMARY).toContain('Encomenda')
   })
 
   it('pontua rodada 1 com compra certa, rapidez, −5 por visita perdida e mínimo 0', () => {

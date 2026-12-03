@@ -3,7 +3,8 @@ import { expect, it } from 'vitest'
 import { FALAS, RODADAS } from './content'
 import { bloomProgress, PHASES } from './phases'
 
-it('percorre os seis níveis em ordem, com timers e falas definidos', () => {
+it('percorre os seis níveis em ordem, com 21 fases, timers e falas definidos', () => {
+  expect(PHASES).toHaveLength(21)
   expect([...new Set(PHASES.flatMap((p) => (p.bloom ? [p.bloom] : [])))]).toEqual([
     'Lembrar',
     'Entender',
@@ -23,6 +24,12 @@ it('percorre os seis níveis em ordem, com timers e falas definidos', () => {
     ['encomenda', 120],
   ])
   expect(PHASES.find((p) => p.id === 'r3_resultado')?.step).toBe('voto')
+  const muralIdx = PHASES.findIndex((p) => p.id === 'mural')
+  const podioIdx = PHASES.findIndex((p) => p.id === 'podio')
+  const relatorioIdx = PHASES.findIndex((p) => p.id === 'relatorio')
+  expect(podioIdx).toBe(muralIdx + 1)
+  expect(relatorioIdx).toBe(podioIdx + 1)
+  expect(PHASES[podioIdx]).toEqual({ id: 'podio', titulo: 'Pódio final' })
   expect(PHASES.every((p) => Boolean(FALAS[p.id]))).toBe(true)
   expect(PHASES.find((p) => p.id === 'r1')?.titulo).toBe('Rodada 1 — Ir à loja')
   expect(PHASES.find((p) => p.id === 'r2')?.titulo).toBe('Rodada 2 — A loja avisa todo mundo')
@@ -46,5 +53,6 @@ it('régua de Bloom identifica atual, anteriores e futuros, inclusive nas pausas
   ])
   expect(bloomProgress('e2').map((b) => b.state)).toEqual(['done', 'done', 'done', 'current', 'future', 'future'])
   expect(bloomProgress('mural').map((b) => b.state)).toEqual(['done', 'done', 'done', 'done', 'done', 'current'])
+  expect(bloomProgress('podio').every((b) => b.state === 'done')).toBe(true)
   expect(bloomProgress('relatorio').every((b) => b.state === 'done')).toBe(true)
 })

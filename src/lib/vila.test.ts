@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  COMPASS_LABELS,
   cameraOrigin,
+  compassDirection,
   DOOR,
   interactionDialog,
   isDoor,
+  isTileInCamera,
   isWalkable,
+  minimapCorner,
+  minimapTilePx,
   nextPos,
   START,
+  shopIndicator,
   shortestPath,
+  stepsToTarget,
   tileAt,
   VIEW_HEIGHT,
   VIEW_WIDTH,
@@ -178,5 +185,87 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
 
     const atCorner = cameraOrigin({ x: 0, y: 0 })
     expect(atCorner).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('vila.ts — referência da loja (mini-mapa e seta)', () => {
+  it('calcula todas as 8 direções cardeais e colaterais entre duas posições', () => {
+    const origin = { x: 10, y: 10 }
+    expect(compassDirection(origin, { x: 10, y: 2 })).toBe('N')
+    expect(compassDirection(origin, { x: 18, y: 2 })).toBe('NE')
+    expect(compassDirection(origin, { x: 18, y: 10 })).toBe('E')
+    expect(compassDirection(origin, { x: 18, y: 18 })).toBe('SE')
+    expect(compassDirection(origin, { x: 10, y: 18 })).toBe('S')
+    expect(compassDirection(origin, { x: 2, y: 18 })).toBe('SW')
+    expect(compassDirection(origin, { x: 2, y: 10 })).toBe('W')
+    expect(compassDirection(origin, { x: 2, y: 2 })).toBe('NW')
+    expect(compassDirection(origin, origin)).toBeNull()
+    expect(COMPASS_LABELS.SE).toBe('sudeste')
+  })
+
+  it('calcula distância em passos pelo menor caminho (BFS) com fallback Manhattan quando inalcançável', () => {
+    expect(stepsToTarget(START, DOOR)).toBe(39)
+    expect(stepsToTarget(DOOR, DOOR)).toBe(0)
+    expect(stepsToTarget({ x: 28, y: 20 }, DOOR)).toBe(1)
+    // Posição bloqueada/inalcançável por BFS (árvore em 0,0) cai para distância Manhattan
+    expect(stepsToTarget({ x: 0, y: 0 }, DOOR)).toBe(28 + 19)
+  })
+
+  it('detecta quando a porta da loja está fora ou dentro da câmera', () => {
+    expect(isTileInCamera(DOOR, cameraOrigin(START))).toBe(false)
+    // (20, 19): cam.x = 13 → viewport cobre x=[13,28], porta em x=28 ainda está fora
+    expect(isTileInCamera(DOOR, cameraOrigin({ x: 20, y: 19 }))).toBe(false)
+    // (21, 19): cam.x = 14 → viewport cobre x=[14,29] e y=[12,22], porta (28,19) inteira na tela
+    expect(isTileInCamera(DOOR, cameraOrigin({ x: 21, y: 19 }))).toBe(true)
+    // (25, 14): cam.y = 9.5 → viewport termina em y=19.5, metade inferior da porta (y=19..20) fora
+    expect(isTileInCamera(DOOR, cameraOrigin({ x: 25, y: 14 }))).toBe(false)
+    // (25, 15): cam.y = 10.5 → viewport termina em y=20.5, porta inteira visível
+    expect(isTileInCamera(DOOR, cameraOrigin({ x: 25, y: 15 }))).toBe(true)
+  })
+
+  it('monta shopIndicator com direção, passos e rótulo acessível no início e some perto da loja', () => {
+    const atStart = shopIndicator(START)
+    expect(atStart.visible).toBe(true)
+    expect(atStart.direction).toBe('SE')
+    expect(atStart.steps).toBe(39)
+    expect(atStart.ariaLabel).toBe('Loja a 39 passos, sudeste')
+
+    // Ao oeste da porta, ainda fora da câmera
+    const westOfShop = shopIndicator({ x: 20, y: 19 })
+    expect(westOfShop.visible).toBe(true)
+    expect(westOfShop.direction).toBe('E')
+    expect(westOfShop.ariaLabel).toContain('leste')
+
+    // Perto da porta, já dentro da câmera → seta some
+    const nearShop = shopIndicator({ x: 22, y: 19 })
+    expect(nearShop.visible).toBe(false)
+
+    // Singular para 1 passo quando alvo está fora da câmera
+    const oneStepAway = shopIndicator({ x: 5, y: 5 }, { x: 5, y: 6 })
+    expect(oneStepAway.steps).toBe(1)
+    expect(shopIndicator({ x: 1, y: 1 }, { x: 2, y: 1 }).steps).toBe(1)
+  })
+
+  it('mantém o mini-mapa no canto superior direito e move para o canto oposto se cobrir o herói', () => {
+    expect(minimapCorner(START)).toBe('top-right')
+    expect(minimapCorner(DOOR)).toBe('top-right')
+
+    // Câmera travada no canto superior direito do mapa e herói sob o mini-mapa
+    const topRightHero = { x: 30, y: 1 }
+    expect(minimapCorner(topRightHero, cameraOrigin(topRightHero))).toBe('top-left')
+
+    // Herói no canto superior esquerdo mantém mini-mapa no canto superior direito
+    const topLeftHero = { x: 1, y: 1 }
+    expect(minimapCorner(topLeftHero, cameraOrigin(topLeftHero))).toBe('top-right')
+
+    // Respeita tamanho customizado do quadro do mini-mapa em tiles
+    expect(minimapCorner({ x: 28, y: 2 }, { x: 18, y: 0 }, { cols: 5, rows: 4 })).toBe('top-left')
+    expect(minimapCorner({ x: 28, y: 2 }, { x: 18, y: 0 }, { cols: 4, rows: 2 })).toBe('top-right')
+  })
+
+  it('calcula escala inteira do mini-mapa (2–3 px celular, 3–4 px desktop)', () => {
+    expect(minimapTilePx(24)).toBe(2)
+    expect(minimapTilePx(32)).toBe(3)
+    expect(minimapTilePx(48)).toBe(4)
   })
 })

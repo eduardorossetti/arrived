@@ -22,6 +22,7 @@ export type PhaseId =
   | 'e3_resultado'
   | 'encomenda'
   | 'mural'
+  | 'podio'
   | 'relatorio'
 
 export type Phase = {
@@ -52,6 +53,7 @@ export const PHASES: Phase[] = [
   { id: 'e3_resultado', titulo: 'Resultado — Estação 3', bloom: 'Avaliar' },
   { id: 'encomenda', titulo: 'Seu Observer', bloom: 'Criar', timer: 120, step: 'encomenda' },
   { id: 'mural', titulo: 'Mural e revelação', bloom: 'Criar' },
+  { id: 'podio', titulo: 'Pódio final' },
   { id: 'relatorio', titulo: 'Relatório da aula' },
 ]
 

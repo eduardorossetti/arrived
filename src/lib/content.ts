@@ -259,8 +259,7 @@ export const ENCOMENDA = {
 export const REVELACAO = {
   kicker: 'Revelação · src/lib/room.ts',
   titulo: 'Vocês foram assinantes desde a abertura',
-  frase:
-    'Vocês foram assinantes desde a abertura: cada troca de tela chegou porque seu celular assinou o canal da sala.',
+  frase: 'Cada troca de tela chegou porque seu celular assinou o canal da sala.',
   codigo: [
     '// src/lib/room.ts — rodando no seu celular desde a abertura:',
     'supabase',
@@ -317,13 +316,13 @@ export const FALAS: Record<string, string> = {
     'Começamos no nível Lembrar da régua de Bloom. Pergunta rápida: como vocês ficam sabendo que uma encomenda chegou? Uma palavra só. Vou dar o play nos 30 segundos. (Na devolutiva: “Olhem a nuvem — tem gente que fica conferindo o rastreio e gente que espera a notificação. Hoje vamos testar qual jeito é melhor.”)',
   r1: 'Entramos em Entender com o jogo "Chegou?". Rodada 1 — Ir à loja: vocês precisam andar pela vila até a loja, usando as setas ou o direcional, para conferir se o Nébula chegou. Se ainda não chegou, vocês voltam para casa; quando chegar, vocês compram. Vou dar o play.',
   r1_resultado:
-    'Olhem os números, o placar acumulado e o dilema de visitar a loja repetidamente: quantas viagens inúteis até o Nébula chegar! Ir toda hora gasta tempo; ir pouco atrasa a compra.',
+    'Olhem os números e o dilema de visitar a loja repetidamente: quantas viagens inúteis até o Nébula chegar! Ir toda hora gasta tempo; ir pouco atrasa a compra.',
   r2: 'Continuamos em Entender. Rodada 2 — A loja avisa todo mundo: para evitar viagens inúteis, a loja agora envia spam avisando todas as casas da vila sobre tudo que chega ao estoque. Cuidado: comprem só quando o aviso for do Console Nébula. Valendo!',
   r2_resultado:
-    'Nenhuma viagem perdida, mas olhem quantos avisos inúteis todo mundo recebeu — recursos gastos avisando clientes errados, e quem clicou na pressa comprou errado. Comparem com a rodada 1 e vejam o placar acumulado.',
+    'Nenhuma viagem perdida, mas olhem quantos avisos inúteis todo mundo recebeu — recursos gastos avisando clientes errados, e quem clicou na pressa comprou errado. Comparem com a rodada 1 na tabela.',
   r3: 'Ainda em Entender. Rodada 3 — Assinatura: agora a loja oferece um mecanismo de assinatura na vila. Cada vizinho assinou um produto; escolham no catálogo da loja qual produto vocês querem assinar — já podem marcar agora. Quando eu der o play, a loja envia um único envelope só para quem assinou aquele produto.',
   r3_resultado:
-    'Comparem as três rodadas lado a lado e vejam quem foi campeão no placar acumulado! Agora votem no celular: se vocês fossem a loja, qual solução usariam e por quê? Vou comentar algumas justificativas.',
+    'Comparem as três rodadas lado a lado! Agora votem no celular: se vocês fossem a loja, qual solução usariam e por quê? Vou comentar algumas justificativas. O placar acumulado da aula toda só sai no pódio final.',
   diagnostico:
     'Por que a rodada 3 funcionou? [Quadro 1] Na rodada 1 vimos o problema de visitar a loja (viagens inúteis); na 2, enviar spam (avisando clientes errados). É a analogia de assinaturas de revistas e jornais. [Clique em Próximo quadro] Na rodada 3 aplicamos o padrão Observer: a publicadora guarda a lista de assinantes com métodos para adicionar e remover (subscribe/unsubscribe) e, no evento, chama atualizar (update) através da interface do assinante, sem depender das classes concretas.',
   palpite:
@@ -343,6 +342,8 @@ export const FALAS: Record<string, string> = {
     'Último nível da régua: Criar. Escolham um cenário próprio e preencham publicadora, evento e de 1 a 3 assinantes. O esqueleto de código aparece ao vivo; quando estiver claro, publiquem no mural.',
   mural:
     'Continuamos em Criar. Vou abrir um ou dois modelos da turma para comentarmos — e depois tenho uma revelação para fazer sobre a própria plataforma desta aula. [Clique em Revelar Observer desta aula]: vocês foram assinantes desde a abertura; cada troca de tela chegou porque seu celular chamou subscribe() no canal da sala.',
+  podio:
+    'Agora sim: hora do pódio final! A pontuação somou as três rodadas do jogo, as três estações e o modelo Observer publicado no mural. Parabéns ao pódio e a toda a turma!',
   relatorio:
     'Passamos pelos seis níveis de Bloom em ordem. Confiram seu relatório individual e podem salvar em PDF. Fecho com a ideia central: vocês foram assinantes desde a abertura — é assim que o Observer avisa sem acoplar.',
 }
