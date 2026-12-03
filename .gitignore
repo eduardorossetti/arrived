@@ -1,0 +1,14 @@
+node_modules
+dist
+.env.local
+.env*.local
+*.log
+supabase/.branches
+supabase/.temp
+.playwright-mcp
+test-results
+playwright-report
+*.tsbuildinfo
+
+# documentação local (specs, planos e referências) — não vai para o remoto
+docs/
