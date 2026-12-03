@@ -1210,7 +1210,7 @@ small {
   list-style: none;
   padding: 0;
 }
-.report-levels li {
+.report-levels > li {
   display: grid;
   grid-template-columns: 100px 1fr;
   gap: 1rem;
@@ -1702,7 +1702,7 @@ small {
   .report-metrics {
     grid-template-columns: 1fr;
   }
-  .report-levels li {
+  .report-levels > li {
     grid-template-columns: 75px 1fr;
     gap: 0.5rem;
   }
@@ -1795,10 +1795,19 @@ small {
   .report-levels {
     margin: 2mm 0;
   }
-  .report-levels li {
+  .report-levels > li {
     grid-template-columns: 20mm 1fr;
     padding: 1mm 0;
     gap: 2mm;
+  }
+  .report-feedback-inline {
+    font-size: 8.5pt;
+  }
+  .report-notes {
+    margin-top: 0.8mm;
+    gap: 0.5mm;
+    font-size: 8pt;
+    line-height: 1.2;
   }
   .student-report .source {
     font-size: 6.5pt;
@@ -4281,4 +4290,338 @@ small {
   .student-podio-list b {
     white-space: normal;
   }
+}
+
+/* ---------- aluno autossuficiente (visões compactas da turma no celular/desktop) ---------- */
+.student-abertura-wait {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+}
+.abertura-stage-compact .retro-opening-scene {
+  padding: 0.45rem 0.55rem 0;
+  margin-bottom: 0.45rem;
+}
+.abertura-stage-compact .retro-opening-sprites {
+  padding: 0.15rem 0.25rem 0.35rem;
+}
+.abertura-stage-compact .abertura-relato {
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+.abertura-stage-compact .abertura-chamada {
+  font-size: 0.92rem;
+}
+.discipline-goals-collapsible {
+  padding: 0.65rem 0.85rem;
+}
+.discipline-goals-summary {
+  cursor: pointer;
+  font-family: var(--font-head);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.discipline-goals-summary::-webkit-details-marker {
+  display: none;
+}
+.discipline-goals-summary::after {
+  content: "▸";
+  font-size: 0.95em;
+  color: var(--yellow);
+  transition: transform 0.15s;
+  flex-shrink: 0;
+}
+.discipline-goals-collapsible[open] > .discipline-goals-summary::after {
+  transform: rotate(90deg);
+}
+.discipline-goals-body {
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.word-cloud-compact {
+  min-height: 84px;
+  gap: 0.5rem 0.95rem;
+  padding: 0.75rem 0.25rem;
+}
+.answers-compact {
+  max-height: 220px;
+  font-size: 0.9rem;
+}
+.student-class-count {
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+}
+.student-class-stage .student-big-number {
+  font-size: clamp(1.7rem, 7vw, 2.5rem);
+  margin: 0.15rem 0 0.25rem;
+}
+.student-stat-grid {
+  gap: 0.75rem;
+}
+.student-tradeoff-card {
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.85rem;
+}
+.student-tradeoff-card .tradeoff-pills {
+  font-size: 0.86rem;
+  gap: 0.3rem 0.75rem;
+}
+.student-tradeoff-card .tradeoff-text {
+  font-size: 0.88rem;
+}
+.student-compare-card {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.8rem;
+}
+.compare-table-compact {
+  font-size: 0.84rem;
+  table-layout: fixed;
+}
+.compare-table-compact th,
+.compare-table-compact td {
+  padding: 0.45rem 0.35rem;
+  overflow-wrap: break-word;
+}
+.compare-table-compact th:first-child,
+.compare-table-compact td:first-child {
+  width: 44%;
+}
+.retro-chart-compact {
+  margin-bottom: 0;
+  gap: 0.65rem;
+}
+.retro-chart-compact .retro-metric-card {
+  padding: 0.65rem 0.75rem;
+  gap: 0.38rem;
+}
+.retro-chart-compact .retro-metric-title {
+  font-size: 0.66rem;
+}
+.retro-chart-compact .retro-bar-row {
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.45rem;
+}
+.retro-chart-compact .retro-bar-round {
+  font-size: 0.58rem;
+}
+.retro-chart-compact .retro-bar-track {
+  height: 14px;
+}
+.retro-chart-compact .retro-bar-val {
+  font-size: 0.82rem;
+}
+.retro-chart-compact .retro-metric-foot {
+  font-size: 0.76rem;
+}
+.student-vote-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+.student-subpanel {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.student-subpanel h3 {
+  font-size: 0.96rem;
+  margin-bottom: 0.4rem;
+}
+.student-station-grid {
+  gap: 0.75rem;
+}
+.student-station-grid .stat-card {
+  padding: 0.7rem 0.8rem;
+}
+.student-station-grid h3 {
+  font-size: 0.94rem;
+  margin-bottom: 0.4rem;
+}
+.student-e3-proposals {
+  gap: 0.65rem;
+}
+.student-e3-proposals .e3-proposal-stat {
+  padding: 0.65rem 0.8rem;
+}
+.student-e3-proposals .e3-proposal-head b {
+  font-size: 1rem;
+}
+.student-e3-proposals .e3-proposal-pct {
+  font-size: 1.55rem;
+}
+.student-e3-proposals .e3-bar-track {
+  height: 12px;
+}
+.student-mural-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.65rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.student-mural-item {
+  background: var(--deep);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.8rem;
+}
+.student-mural-item-active {
+  border-color: var(--yellow);
+  border-width: 2px;
+  background: color-mix(in srgb, var(--yellow) 10%, var(--deep));
+}
+.student-mural-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.student-mural-item-head b {
+  color: var(--yellow);
+}
+.student-mural-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--deep);
+}
+.student-mural-scenario {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.92rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.student-class-stage .arcade-score-compact .arcade-breakdown {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 540px) {
+  .abertura-stage-compact .discipline-goals .bloom-goals {
+    grid-template-columns: 1fr;
+    gap: 0.35em;
+  }
+  .student-class-sheet .bar-row {
+    grid-template-columns: minmax(0, 1.25fr) minmax(56px, 1.35fr) auto;
+  }
+  .compare-table-compact {
+    font-size: 0.78rem;
+  }
+  .compare-table-compact th,
+  .compare-table-compact td {
+    padding: 0.4rem 0.28rem;
+  }
+}
+
+/* ---------- feedback formativo (celular e relatório) ---------- */
+.feedback-why,
+.feedback-right {
+  display: block;
+  margin-top: 0.2rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.feedback-why {
+  color: var(--ink);
+}
+.feedback-right {
+  color: var(--px-mint);
+  font-size: 0.92em;
+  font-weight: 600;
+}
+.formative-note {
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--deep);
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--yellow);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.formative-note b {
+  display: block;
+  color: var(--yellow);
+  margin-bottom: 0.2rem;
+}
+.formative-note p {
+  margin: 0;
+}
+.formative-note-ok {
+  border-left-color: var(--px-mint);
+}
+.formative-note-ok b {
+  color: var(--px-mint);
+}
+.model-review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.65rem 0 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.model-review-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--deep);
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--yellow);
+  font-size: 0.9rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.model-review-ok {
+  border-left-color: var(--px-mint);
+}
+.model-review-icon {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.model-review-ok .model-review-icon {
+  color: var(--px-mint);
+}
+.report-feedback-inline {
+  color: var(--muted);
+  font-size: 0.94em;
+}
+.report-level-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report-notes {
+  list-style: none;
+  padding: 0;
+  margin: 0.35rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.88em;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.report-notes li {
+  display: block;
+  padding: 0;
+  border: 0;
 }

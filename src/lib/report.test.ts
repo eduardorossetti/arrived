@@ -288,3 +288,38 @@ it('calcula pontuação individual e placar da aula inteira, ignorando palavra, 
     ['Caio', 0, 100, null, 100, null, 200],
   ])
 })
+
+it('inclui feedback formativo de voto, palpite, erros da E1 e encomenda no relatório individual', () => {
+  const r = studentReport([
+    s('voto', { rodada: 1, justificativa: 'Mais fácil de fazer.' }),
+    s('palpite', { texto: 'Aprender sobre notificação de eventos.' }),
+    s('e1', {
+      publicadora: 'inscritos',
+      assinante: 'inscritos',
+      evento: 'assistir',
+      subscribe: 'botao_inscrever',
+    }),
+    s('encomenda', {
+      cenario: 'Aviso de passagem',
+      publicadora: 'MonitorDeVoos',
+      evento: 'preco_baixou',
+      assinantes: ['AppCelular'],
+    }),
+  ])
+
+  expect(r.guessFeedback?.matched).toBe(true)
+  expect(r.guessFeedback?.text).toContain('✔ Seu palpite chegou perto')
+  expect(r.bloom[1].text).toContain('Simples de implementar, mas o cliente gasta viagens (consultas)')
+  expect(r.bloom[2].text).toContain('Acertou 2 de 4')
+  expect(r.bloom[2].notes).toHaveLength(2)
+  expect(r.bloom[2].notes[0]).toContain('Quem publica é o canal')
+  expect(r.bloom[2].notes[1]).toContain('Assistir acontece depois do aviso')
+  expect(r.bloom[5].notes).toHaveLength(2)
+  expect(r.bloom[5].notes[0]).toContain('✔ Papéis bem separados')
+  expect(r.bloom[5].notes[1]).toContain('💡 Funciona!')
+
+  const empty = studentReport([])
+  expect(empty.guessFeedback).toBeNull()
+  expect(empty.orderReview).toEqual([])
+  expect(empty.bloom.every((b) => b.notes.length === 0)).toBe(true)
+})

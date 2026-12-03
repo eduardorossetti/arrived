@@ -39,6 +39,7 @@ export function RoundCompareChart({
   r2Errors,
   r3Bought,
   r3Total,
+  compact = false,
 }: {
   visitas: { r1: number | null; r2: number; r3: number }
   inuteis: { r1: number; r2: number | null; r3: number | null }
@@ -46,9 +47,10 @@ export function RoundCompareChart({
   r2Errors: number
   r3Bought: number
   r3Total: number
+  compact?: boolean
 }) {
   return (
-    <div className="cards3 retro-chart-grid">
+    <div className={compact ? 'cards3 retro-chart-grid retro-chart-compact' : 'cards3 retro-chart-grid'}>
       <PixelMetricCard
         title="Visitas perdidas"
         bars={[

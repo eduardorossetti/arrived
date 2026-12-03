@@ -78,6 +78,7 @@ export function StudentReport({ name, rows }: { name: string; rows: ReportRow[] 
         </p>
         <p>
           <b>Seu palpite:</b> {r.guess || 'Sem envio'}
+          {r.guessFeedback && <span className="report-feedback-inline"> — {r.guessFeedback.text}</span>}
         </p>
       </div>
       <div className="report-order">
@@ -89,7 +90,16 @@ export function StudentReport({ name, rows }: { name: string; rows: ReportRow[] 
         {r.bloom.map((b) => (
           <li key={b.level}>
             <b>{b.level}</b>
-            <span>{b.text}</span>
+            <div className="report-level-body">
+              <span>{b.text}</span>
+              {b.notes.length > 0 && (
+                <ul className="report-notes">
+                  {b.notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </li>
         ))}
       </ul>

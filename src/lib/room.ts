@@ -247,7 +247,7 @@ export function useRoom(code: string): Room | null | 'notfound' {
   return room
 }
 
-export function usePlayers(code: string): Player[] {
+export function usePlayers(code: string, enabled = true): Player[] {
   const generation = useRef(0)
   useEffect(() => {
     generation.current++
@@ -264,7 +264,7 @@ export function usePlayers(code: string): Player[] {
   }, [code])
   useChannel(
     `players:${code}`,
-    true,
+    enabled,
     (ch) =>
       ch.on(
         'postgres_changes',
@@ -280,7 +280,7 @@ export function usePlayers(code: string): Player[] {
   return [...players.values()]
 }
 
-/** Todos os envios da sala (usado pelo telão do professor). */
+/** Todos os envios da sala (usado pelo telão e pelas visões da turma no celular). */
 
 export function useSubmissions(code: string, enabled = true): Submission[] {
   const generation = useRef(0)

@@ -63,9 +63,21 @@ export const RODADAS: RodadaInfo[] = [
 export const VOTO = {
   pergunta: 'Se vocês fossem a loja, qual solução usariam? Por quê?',
   opcoes: [
-    { id: 1 as const, nome: '1. Ir à loja' },
-    { id: 2 as const, nome: '2. A loja avisa todo mundo' },
-    { id: 3 as const, nome: '3. Assinatura' },
+    {
+      id: 1 as const,
+      nome: '1. Ir à loja',
+      devolutiva: 'Simples de implementar, mas o cliente gasta viagens (consultas) e ainda compra atrasado.',
+    },
+    {
+      id: 2 as const,
+      nome: '2. A loja avisa todo mundo',
+      devolutiva: 'Ninguém viaja à toa, mas a loja gasta recursos avisando quem não queria — e gera spam.',
+    },
+    {
+      id: 3 as const,
+      nome: '3. Assinatura',
+      devolutiva: 'Só quem assinou recebe, na hora: sem viagens e sem spam. É o padrão Observer.',
+    },
   ],
 }
 
@@ -116,11 +128,17 @@ export const OBJETIVO = {
 
 type E1QuestionId = 'publicadora' | 'assinante' | 'evento' | 'subscribe'
 
+export type E1Option = {
+  id: string
+  texto: string
+  porque?: string
+}
+
 export type E1Question = {
   id: E1QuestionId
   rotulo: string
   gabarito: string
-  opcoes: { id: string; texto: string }[]
+  opcoes: E1Option[]
 }
 
 export const ESTACAO1 = {
@@ -133,9 +151,21 @@ export const ESTACAO1 = {
       gabarito: 'canal',
       opcoes: [
         { id: 'canal', texto: 'O canal de vídeos' },
-        { id: 'inscritos', texto: 'Os inscritos do canal' },
-        { id: 'video', texto: 'O vídeo publicado' },
-        { id: 'botao', texto: 'O botão "Inscrever-se"' },
+        {
+          id: 'inscritos',
+          texto: 'Os inscritos do canal',
+          porque: 'Os inscritos não publicam nada: eles recebem os avisos. Quem publica é o canal.',
+        },
+        {
+          id: 'video',
+          texto: 'O vídeo publicado',
+          porque: 'O vídeo é o que acontece (o evento), não quem avisa. Quem avisa é o canal.',
+        },
+        {
+          id: 'botao',
+          texto: 'O botão "Inscrever-se"',
+          porque: 'O botão é o jeito de assinar (subscribe), não quem publica.',
+        },
       ],
     },
     {
@@ -143,10 +173,22 @@ export const ESTACAO1 = {
       rotulo: 'Quem são os assinantes?',
       gabarito: 'inscritos',
       opcoes: [
-        { id: 'canal', texto: 'O canal de vídeos' },
+        {
+          id: 'canal',
+          texto: 'O canal de vídeos',
+          porque: 'O canal é quem avisa (a publicadora); assinantes são quem quer ser avisado: os inscritos.',
+        },
         { id: 'inscritos', texto: 'Os inscritos do canal' },
-        { id: 'video', texto: 'O vídeo publicado' },
-        { id: 'plataforma', texto: 'A lista de vídeos' },
+        {
+          id: 'video',
+          texto: 'O vídeo publicado',
+          porque: 'O vídeo é o evento, não um interessado em receber avisos.',
+        },
+        {
+          id: 'plataforma',
+          texto: 'A lista de vídeos',
+          porque: 'A lista de vídeos é conteúdo do canal, não alguém que recebe notificações.',
+        },
       ],
     },
     {
@@ -154,10 +196,22 @@ export const ESTACAO1 = {
       rotulo: 'Qual é o evento que dispara a notificação?',
       gabarito: 'video_publicado',
       opcoes: [
-        { id: 'inscrever', texto: 'Clicar em "Inscrever-se"' },
+        {
+          id: 'inscrever',
+          texto: 'Clicar em "Inscrever-se"',
+          porque: 'Clicar em Inscrever-se é o subscribe: acontece antes, só uma vez. O evento é o vídeo novo.',
+        },
         { id: 'video_publicado', texto: 'Um vídeo novo ser publicado' },
-        { id: 'assistir', texto: 'Assistir ao vídeo' },
-        { id: 'criar_canal', texto: 'Criar o canal' },
+        {
+          id: 'assistir',
+          texto: 'Assistir ao vídeo',
+          porque: 'Assistir acontece depois do aviso; o que dispara a notificação é a publicação.',
+        },
+        {
+          id: 'criar_canal',
+          texto: 'Criar o canal',
+          porque: 'Criar o canal acontece uma vez e não gera aviso aos inscritos.',
+        },
       ],
     },
     {
@@ -165,10 +219,22 @@ export const ESTACAO1 = {
       rotulo: 'O que corresponde ao subscribe?',
       gabarito: 'botao_inscrever',
       opcoes: [
-        { id: 'publicar', texto: 'Publicar o vídeo' },
-        { id: 'notificacao', texto: 'Receber o alerta no celular' },
+        {
+          id: 'publicar',
+          texto: 'Publicar o vídeo',
+          porque: 'Publicar é o evento na publicadora; subscribe é o assinante entrar na lista.',
+        },
+        {
+          id: 'notificacao',
+          texto: 'Receber o alerta no celular',
+          porque: 'Receber o alerta é o update (a notificação chegando), não o subscribe.',
+        },
         { id: 'botao_inscrever', texto: 'Clicar em "Inscrever-se"' },
-        { id: 'desinscrever', texto: 'Cancelar a inscrição' },
+        {
+          id: 'desinscrever',
+          texto: 'Cancelar a inscrição',
+          porque: 'Cancelar a inscrição é o unsubscribe — o contrário.',
+        },
       ],
     },
   ] satisfies E1Question[],
@@ -272,7 +338,7 @@ export const REVELACAO = {
   ].join('\n'),
   papeis: [
     { papel: 'Publicadora', valor: 'Canal da sala no Supabase Realtime (tabela rooms)' },
-    { papel: 'Assinantes', valor: 'Cada celular conectado e o telão' },
+    { papel: 'Assinantes', valor: 'Cada celular conectado e a tela do professor' },
     { papel: 'Evento → update', valor: 'Troca de fase → setRoom(p.new) atualiza a tela' },
   ],
 }
@@ -282,14 +348,21 @@ export const BLOOM_LEVELS = ['Lembrar', 'Entender', 'Aplicar', 'Analisar', 'Aval
 export const RELATORIO = {
   titulo: 'Relatório da aula',
   palavra: (texto: string) => `Como fica sabendo que a encomenda chegou: “${texto}”.`,
-  voto: (rodada: number) =>
-    rodada === 3
-      ? 'Escolheu a solução 3 (Assinatura) para a loja ✔.'
-      : `Escolheu a solução ${rodada} para a loja ✘ — a assinatura evita visitas perdidas e avisos inúteis.`,
+  voto: (rodada: number) => {
+    const dev = VOTO.opcoes.find((o) => o.id === rodada)?.devolutiva
+    if (rodada === 3) {
+      return dev
+        ? `Escolheu a solução 3 (Assinatura) para a loja ✔ — ${dev}`
+        : 'Escolheu a solução 3 (Assinatura) para a loja ✔.'
+    }
+    return dev
+      ? `Escolheu a solução ${rodada} para a loja ✘ — ${dev}`
+      : `Escolheu a solução ${rodada} para a loja ✘ — a assinatura evita visitas perdidas e avisos inúteis.`
+  },
   e1: (acertos: number, total: number) =>
     acertos === total
       ? `Identificou os ${total}/${total} papéis do Observer no canal de vídeos ✔.`
-      : `Acertou ${acertos} de ${total} papéis no canal de vídeos ✘ — canal (publicadora), inscritos (assinantes), vídeo publicado (evento), botão Inscrever-se (subscribe).`,
+      : `Acertou ${acertos} de ${total} papéis no canal de vídeos ✘.`,
   e2: (ok: boolean, dimOk: boolean, r3Ok: boolean) =>
     ok
       ? 'Identificou as três dimensões (espaço, tempo, sincronização) e reconheceu espaço + sincronização na rodada 3 ✔.'
@@ -311,7 +384,7 @@ export const REFERENCIAS = [
 
 export const FALAS: Record<string, string> = {
   abertura:
-    'Estamos na disciplina Padrões de Projeto de Software. Os objetivos dela estão na tela: reduzir acoplamento entre componentes e avaliar alternativas quanto à manutenção e extensão. Embaixo, os seis objetivos desta aula, um por nível de Bloom — vamos subir do Lembrar até o Criar, e eu aviso cada vez que mudarmos de nível. Hoje a loja vai lançar o console Nébula, sem hora marcada. Entrem pelo QR code.',
+    'Estamos na disciplina Padrões de Projeto de Software. Os objetivos dela estão no celular ou na tela: reduzir acoplamento entre componentes e avaliar alternativas quanto à manutenção e extensão. Embaixo, os seis objetivos desta aula, um por nível de Bloom — vamos subir do Lembrar até o Criar, e eu aviso cada vez que mudarmos de nível. Hoje a loja vai lançar o console Nébula, sem hora marcada. Entrem pelo QR code.',
   palavra:
     'Começamos no nível Lembrar da régua de Bloom. Pergunta rápida: como vocês ficam sabendo que uma encomenda chegou? Uma palavra só. Vou dar o play nos 30 segundos. (Na devolutiva: “Olhem a nuvem — tem gente que fica conferindo o rastreio e gente que espera a notificação. Hoje vamos testar qual jeito é melhor.”)',
   r1: 'Entramos em Entender com o jogo "Chegou?". Rodada 1 — Ir à loja: vocês precisam andar pela vila até a loja, usando as setas ou o direcional, para conferir se o Nébula chegou. Se ainda não chegou, vocês voltam para casa; quando chegar, vocês compram. Vou dar o play.',
@@ -326,9 +399,9 @@ export const FALAS: Record<string, string> = {
   diagnostico:
     'Por que a rodada 3 funcionou? [Quadro 1] Na rodada 1 vimos o problema de visitar a loja (viagens inúteis); na 2, enviar spam (avisando clientes errados). É a analogia de assinaturas de revistas e jornais. [Clique em Próximo quadro] Na rodada 3 aplicamos o padrão Observer: a publicadora guarda a lista de assinantes com métodos para adicionar e remover (subscribe/unsubscribe) e, no evento, chama atualizar (update) através da interface do assinante, sem depender das classes concretas.',
   palpite:
-    'Antes de eu revelar: qual vocês acham que era o objetivo específico desta aula? Escrevam uma frase curta; os palpites aparecem à esquerda.',
+    'Antes de eu revelar: qual vocês acham que era o objetivo específico desta aula? Escrevam uma frase curta; depois de enviar, os palpites da turma aparecem no celular ou na tela.',
   objetivo:
-    'Aqui está o objetivo desta aula ao lado dos palpites: reconhecer e aplicar o padrão Observer para avisar objetos sobre eventos sem acoplá-los a quem avisa. Quais palpites chegaram perto?',
+    'Aqui está o objetivo desta aula junto aos palpites da turma: reconhecer e aplicar o padrão Observer para avisar objetos sobre eventos sem acoplá-los a quem avisa. Quais palpites chegaram perto?',
   e1: 'Subimos para Aplicar. Cenário novo: um canal de vídeos que notifica seus inscritos quando publica vídeo novo. Em 60 segundos, identifiquem no celular quem é a publicadora, quem são os assinantes, qual é o evento e o que corresponde ao subscribe.',
   e1_resultado:
     'Vejam as barras por papel: o canal é a publicadora, os inscritos são os assinantes, o vídeo publicado é o evento e clicar em Inscrever-se é o subscribe.',

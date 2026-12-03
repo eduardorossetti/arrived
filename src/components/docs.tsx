@@ -5,17 +5,48 @@ import { RetroStage } from './retro/RetroStage'
 import { LOJA, NEBULA, SPRITE_PALETTE } from './retro/sprites'
 import { Code, Sheet } from './ui'
 
-export function AberturaLoja() {
+export function AberturaLoja({ compact = false }: { compact?: boolean }) {
+  const goalsContent = (
+    <>
+      <h3>Objetivos da disciplina</h3>
+      <ul>
+        {ABERTURA.objetivosDisciplina.map((obj) => (
+          <li key={obj}>{obj}</li>
+        ))}
+      </ul>
+      <h3 className="bloom-goals-title">Nesta aula, nível a nível</h3>
+      <ol className="bloom-goals">
+        {ABERTURA.objetivosBloom.map((o, i) => (
+          <li key={o.nivel}>
+            <strong>
+              {i + 1}. {o.nivel}:
+            </strong>{' '}
+            {o.texto}
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+
   return (
-    <RetroStage kicker={ABERTURA.disciplina} title={ABERTURA.assunto} className="abertura-stage">
+    <RetroStage
+      kicker={ABERTURA.disciplina}
+      title={ABERTURA.assunto}
+      className={compact ? 'abertura-stage abertura-stage-compact' : 'abertura-stage'}
+    >
       <figure className="retro-opening-scene" aria-label="Cena da loja fechada com o Console Nébula na vitrine">
         <div className="retro-opening-sprites">
           <div className="retro-shop-wrap">
-            <PixelSprite art={LOJA} palette={SPRITE_PALETTE} scale={3} title="Fachada da loja fechada" />
+            <PixelSprite art={LOJA} palette={SPRITE_PALETTE} scale={compact ? 2 : 3} title="Fachada da loja fechada" />
           </div>
           <div className="retro-showcase-box">
             <span className="retro-soon-badge">EM BREVE</span>
-            <PixelSprite art={NEBULA} palette={SPRITE_PALETTE} scale={3} title="Console Nébula na vitrine" />
+            <PixelSprite
+              art={NEBULA}
+              palette={SPRITE_PALETTE}
+              scale={compact ? 2 : 3}
+              title="Console Nébula na vitrine"
+            />
             <span className="retro-showcase-name">Nébula</span>
           </div>
         </div>
@@ -24,25 +55,14 @@ export function AberturaLoja() {
       <DialogBox speaker="LOJA" text="O Nébula chega hoje. Seja o primeiro!" className="abertura-dialog" />
       <p className="lead abertura-relato">{ABERTURA.relato}</p>
       <p className="abertura-chamada">{ABERTURA.chamada}</p>
-      <div className="discipline-goals">
-        <h3>Objetivos da disciplina</h3>
-        <ul>
-          {ABERTURA.objetivosDisciplina.map((obj) => (
-            <li key={obj}>{obj}</li>
-          ))}
-        </ul>
-        <h3 className="bloom-goals-title">Nesta aula, nível a nível</h3>
-        <ol className="bloom-goals">
-          {ABERTURA.objetivosBloom.map((o, i) => (
-            <li key={o.nivel}>
-              <strong>
-                {i + 1}. {o.nivel}:
-              </strong>{' '}
-              {o.texto}
-            </li>
-          ))}
-        </ol>
-      </div>
+      {compact ? (
+        <details open className="discipline-goals discipline-goals-collapsible">
+          <summary className="discipline-goals-summary">Objetivos da disciplina e desta aula (Bloom)</summary>
+          <div className="discipline-goals-body">{goalsContent}</div>
+        </details>
+      ) : (
+        <div className="discipline-goals">{goalsContent}</div>
+      )}
     </RetroStage>
   )
 }

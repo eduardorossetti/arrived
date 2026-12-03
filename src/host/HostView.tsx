@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AnswersList, R1vsR2Table, WordCloud } from '../components/ClassPanels'
 import {
   AberturaLoja,
   ObjetivoRevelado,
@@ -20,6 +21,15 @@ import { ENVELOPE_8X6, ENVELOPE_PALETTE, LOJA, NEBULA, SINO_A, SPRITE_PALETTE } 
 import { VilaOverviewCanvas } from '../components/retro/VilaMap'
 import { VilaSpamScene } from '../components/retro/VilaSpamScene'
 import { Bar, BloomRail, Code, Counter, QR, Sheet, Timer } from '../components/ui'
+import {
+  extractTextAnswers,
+  listPublishedOrders,
+  namedSubs,
+  summarizeE1,
+  summarizeE2,
+  summarizeE3,
+  summarizeVotes,
+} from '../lib/classStats'
 import { countWords } from '../lib/cloud'
 import { AULA, ENCOMENDA, ESTACAO1, ESTACAO2, ESTACAO3, FALAS, PALAVRA, PALPITE, RODADAS, VOTO } from '../lib/content'
 import { generateObserverSkeleton } from '../lib/encomenda'
@@ -38,19 +48,9 @@ import {
   TARGET_PRODUCT_ID,
 } from '../lib/game'
 import { isLocalOrigin, LOCAL_ORIGIN_WARNING } from '../lib/origin'
-import {
-  orderPayload,
-  payloadString,
-  round1,
-  round2,
-  round3,
-  station1,
-  station2,
-  station3,
-  votePayload,
-} from '../lib/payload'
+import { orderPayload, payloadString, round1, round2, round3 } from '../lib/payload'
 import { PHASES, type PhaseId, phaseIndex, phaseOf } from '../lib/phases'
-import { correctE1, scoreLesson } from '../lib/report'
+import { scoreLesson } from '../lib/report'
 import {
   goToPhase,
   type Player,
@@ -78,11 +78,6 @@ type Ctx = {
   paused: boolean
   waiting: boolean
 }
-
-const namedSubs = (subs: Submission[], step: string, names: Map<string, string>) =>
-  subs
-    .filter((s) => s.step === step)
-    .map((s) => ({ userId: s.user_id, name: names.get(s.user_id) ?? 'Cliente', payload: s.payload }))
 
 /**
  * O professor usa duas janelas: o telão (`/host/CODE`, compartilhado no Meet, só o palco) e o painel
@@ -357,18 +352,10 @@ function Stage({ ctx }: { ctx: Ctx }) {
       )
     case 'palavra': {
       const words = countWords(subs.filter((s) => s.step === 'palavra').map((s) => payloadString(s.payload, 'texto')))
-      const max = Math.max(1, ...words.map((w) => w.count))
       return (
         <Sheet title={PALAVRA.titulo}>
           <Counter done={count('palavra')} total={total} />
-          <div className="word-cloud" aria-live="polite">
-            {words.map((w) => (
-              <span key={w.word} style={{ fontSize: `${1 + (3 * w.count) / max}rem` }}>
-                {w.word}
-                <small> ×{w.count}</small>
-              </span>
-            ))}
-          </div>
+          <WordCloud words={words} />
           <p>{PALAVRA.devolutiva}</p>
         </Sheet>
       )
@@ -402,7 +389,7 @@ function Stage({ ctx }: { ctx: Ctx }) {
             className={room.phase === 'objetivo' ? 'result-sheet' : ''}
           >
             <Counter done={count('palpite')} total={total} />
-            <Answers subs={subs.filter((s) => s.step === 'palpite')} names={names} field="texto" />
+            <AnswersList items={extractTextAnswers(subs, 'palpite', names, 'texto')} />
           </Sheet>
           {room.phase === 'objetivo' ? (
             <ObjetivoRevelado />
@@ -733,37 +720,7 @@ function HostR2Result({ ctx }: { ctx: Ctx }) {
       <div className="result-insight-row result-insight-grow r2-insight-row">
         <div className="stat-card retro-stat-card compare-card">
           <h3>Rodada 1 vs Rodada 2</h3>
-          <table className="compare-table">
-            <thead>
-              <tr>
-                <th>Métrica</th>
-                <th>1. Ir à loja</th>
-                <th>2. A loja avisa todo mundo</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Visitas perdidas (média)</td>
-                <td>{formatAvg(s1.mediaVisitas)}</td>
-                <td>0</td>
-              </tr>
-              <tr>
-                <td>Avisos inúteis (média)</td>
-                <td>0</td>
-                <td>{formatAvg(s2.mediaInuteis)}</td>
-              </tr>
-              <tr>
-                <td>Atraso médio</td>
-                <td>{formatDelay(s1.mediaAtrasoMs)}</td>
-                <td>{formatDelay(s2.mediaAtrasoMs)}</td>
-              </tr>
-              <tr>
-                <td>Compraram errado</td>
-                <td>0</td>
-                <td>{s2.compraramErrado}</td>
-              </tr>
-            </tbody>
-          </table>
+          <R1vsR2Table s1={s1} s2={s2} />
         </div>
         <RgFigure
           src="/img/refactoring-guru/problema-spam.png"
@@ -781,8 +738,8 @@ function HostR3Result({ ctx }: { ctx: Ctx }) {
   const s1 = summarizeR1(namedSubs(ctx.subs, 'r1', ctx.names))
   const s2 = summarizeR2(namedSubs(ctx.subs, 'r2', ctx.names))
   const s3 = summarizeR3(namedSubs(ctx.subs, 'r3', ctx.names))
-  const votes = ctx.subs.filter((s) => s.step === 'voto')
-  const parsedVotes = votes.map((s) => votePayload(s.payload))
+  const votes = summarizeVotes(ctx.subs)
+  const justifications = extractTextAnswers(ctx.subs, 'voto', ctx.names, 'justificativa')
 
   return (
     <RetroStage
@@ -802,70 +759,40 @@ function HostR3Result({ ctx }: { ctx: Ctx }) {
         <div className="stat-card retro-stat-card r3-vote-card">
           <h3>{VOTO.pergunta}</h3>
           <div className="r3-vote-bars">
-            {VOTO.opcoes.map((o) => (
-              <Bar
-                key={o.id}
-                label={o.nome}
-                value={parsedVotes.filter((v) => v.rodada === o.id).length}
-                total={parsedVotes.length}
-                correct={o.id === 3}
-              />
+            {votes.options.map((o) => (
+              <Bar key={o.id} label={o.nome} value={o.count} total={votes.total} correct={o.correct} />
             ))}
           </div>
           <p className="hint">
-            {votes.length} de {ctx.players.length} votaram no celular.
+            {votes.total} de {ctx.players.length} votaram no celular.
           </p>
         </div>
         <div className="stat-card retro-stat-card r3-answers-card">
           <h3>Justificativas da turma</h3>
-          <Answers subs={votes} names={ctx.names} field="justificativa" />
+          <AnswersList items={justifications} />
         </div>
       </div>
     </RetroStage>
   )
 }
 
-function Answers({ subs, names, field }: { subs: Submission[]; names: Map<string, string>; field: string }) {
-  const items = subs
-    .map((s) => ({ id: s.id, who: names.get(s.user_id) ?? 'Cliente', text: payloadString(s.payload, field).trim() }))
-    .filter((a) => a.text)
-  if (items.length === 0) return <p className="hint">As respostas da turma aparecem aqui.</p>
-  return (
-    <ul className="answers" aria-live="polite">
-      {items.map((a) => (
-        <li key={a.id}>
-          <b>{a.who}:</b> {a.text}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function StationResults({ ctx }: { ctx: Ctx }) {
   const { room, subs, names } = ctx
   if (room.phase === 'e1_resultado') {
-    const answers = subs.filter((s) => s.step === 'e1')
-    const parsed = answers.map((s) => station1(s.payload))
-    const allCorrect = answers.filter((s) => correctE1(s.payload)).length
+    const s = summarizeE1(subs)
     return (
       <Sheet title={ESTACAO1.titulo} className="e1-result-sheet result-sheet">
         <p className="answer-key">
-          {answers.length > 0 && <b>{pct(allCorrect / answers.length)} acertaram todos os 4 papéis. </b>}
+          {s.total > 0 && <b>{pct(s.allCorrectRatio)} acertaram todos os 4 papéis. </b>}
           {ESTACAO1.explicacao}
         </p>
         <div className="cards2 e1-bars-grid">
-          {ESTACAO1.perguntas.map((q) => (
+          {s.questions.map((q) => (
             <article key={q.id} className="stat-card e1-q-result">
               <h3>{q.rotulo}</h3>
               <div className="e1-q-bars">
-                {q.opcoes.map((o) => (
-                  <Bar
-                    key={o.id}
-                    label={o.texto}
-                    value={parsed.filter((a) => a[q.id] === o.id).length}
-                    total={parsed.length}
-                    correct={o.id === q.gabarito}
-                  />
+                {q.options.map((o) => (
+                  <Bar key={o.id} label={o.texto} value={o.count} total={s.total} correct={o.correct} />
                 ))}
               </div>
             </article>
@@ -876,85 +803,66 @@ function StationResults({ ctx }: { ctx: Ctx }) {
   }
 
   if (room.phase === 'e2_resultado') {
-    const answers = subs.filter((s) => s.step === 'e2')
-    const parsed = answers.map((s) => station2(s.payload))
-    const gDim = new Set<string>(ESTACAO2.gabarito.dimensoes)
-    const gR3 = new Set<string>(ESTACAO2.gabarito.rodada3)
+    const s = summarizeE2(subs)
+    const justifications = extractTextAnswers(subs, 'e2', names, 'justificativa')
     return (
       <Sheet title={ESTACAO2.titulo} className="e2-result-sheet result-sheet">
         <p className="answer-key">{ESTACAO2.explicacao}</p>
         <div className="split e2-bars-split">
           <div className="stat-card e2-group-card">
             <h3>1. Formas de desacoplamento no artigo</h3>
-            {ESTACAO2.opcoes.map((o) => (
-              <Bar
-                key={o.id}
-                label={o.nome}
-                value={parsed.filter((a) => a.dimensoes.includes(o.id)).length}
-                total={parsed.length}
-                correct={gDim.has(o.id)}
-              />
+            {s.dimensoes.map((o) => (
+              <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
             ))}
           </div>
           <div className="stat-card e2-group-card">
             <h3>2. Garantidas na rodada 3</h3>
-            {ESTACAO2.opcoes.map((o) => (
-              <Bar
-                key={o.id}
-                label={o.nome}
-                value={parsed.filter((a) => a.rodada3.includes(o.id)).length}
-                total={parsed.length}
-                correct={gR3.has(o.id)}
-              />
+            {s.rodada3.map((o) => (
+              <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
             ))}
           </div>
         </div>
         <div className="stat-card e2-answers-card">
           <h3>Justificativas da turma</h3>
-          <Answers subs={answers} names={names} field="justificativa" />
+          <AnswersList items={justifications} />
         </div>
       </Sheet>
     )
   }
 
-  const answers = subs.filter((s) => s.step === 'e3')
-  const e3 = answers.map((s) => station3(s.payload))
+  const s = summarizeE3(subs)
+  const justifications = extractTextAnswers(subs, 'e3', names, 'justificativa')
   return (
     <Sheet title={ESTACAO3.titulo} className="e3-result-sheet result-sheet">
       <p className="answer-key">{ESTACAO3.explicacao}</p>
       <div className="split e3-result-body">
         <div className="stat-card e3-bars-card">
           <h3>
-            Escolhas da turma ({e3.length} {e3.length === 1 ? 'resposta' : 'respostas'})
+            Escolhas da turma ({s.total} {s.total === 1 ? 'resposta' : 'respostas'})
           </h3>
           <div className="e3-proposals">
-            {ESTACAO3.ordens.map((o) => {
-              const count = e3.filter((a) => a.escolha === o.id).length
-              const ratio = e3.length === 0 ? 0 : count / e3.length
-              const isCorrect = o.id === ESTACAO3.gabarito
-              return (
-                <div key={o.id} className={`e3-proposal-stat ${isCorrect ? 'e3-proposal-correct' : ''}`}>
-                  <div className="e3-proposal-head">
-                    <b>
-                      {o.titulo}
-                      {isCorrect ? ' ✓' : ''}
-                    </b>
-                    <span className="e3-proposal-pct">{pct(ratio)}</span>
-                  </div>
-                  <div className="bar-track e3-bar-track">
-                    <div className="bar-fill" style={{ width: `${ratio * 100}%` }} />
-                  </div>
-                  <small>
-                    {count} de {e3.length} {e3.length === 1 ? 'voto' : 'votos'}
-                  </small>
+            {s.options.map((o) => (
+              <div key={o.id} className={`e3-proposal-stat ${o.correct ? 'e3-proposal-correct' : ''}`}>
+                <div className="e3-proposal-head">
+                  <b>
+                    {o.titulo}
+                    {o.correct ? ' ✓' : ''}
+                  </b>
+                  <span className="e3-proposal-pct">{pct(o.ratio)}</span>
                 </div>
-              )
-            })}
+                <div className="bar-track e3-bar-track">
+                  <div className="bar-fill" style={{ width: `${o.ratio * 100}%` }} />
+                </div>
+                <small>
+                  {o.count} de {s.total} {s.total === 1 ? 'voto' : 'votos'}
+                </small>
+              </div>
+            ))}
           </div>
         </div>
         <div className="stat-card e3-answers-card">
           <h3>Justificativas da turma</h3>
-          <Answers subs={answers} names={names} field="justificativa" />
+          <AnswersList items={justifications} />
         </div>
       </div>
     </Sheet>
@@ -966,11 +874,10 @@ const updateMural = (code: string, mural: { id?: string | null; revealPlatform?:
 
 function Mural({ ctx }: { ctx: Ctx }) {
   const { room, subs, names } = ctx
-  const finals = subs.filter((s) => s.step === 'encomenda').sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const finals = listPublishedOrders(subs, names)
   const focus = room.data.mural
   const revealOn = Boolean(focus?.revealPlatform)
   const sel = finals.find((s) => s.id === focus?.id)
-  const order = sel ? orderPayload(sel.payload) : null
 
   return (
     <div className="mural">
@@ -983,37 +890,34 @@ function Mural({ ctx }: { ctx: Ctx }) {
           {revealOn ? '← Ver modelos da turma' : '✦ Revelar Observer desta aula'}
         </button>
         <h3>Modelos publicados ({finals.length})</h3>
-        {finals.map((s) => {
-          const item = orderPayload(s.payload)
-          return (
-            <button
-              type="button"
-              key={s.id}
-              className={`mural-item ${!revealOn && s.id === focus?.id ? 'active' : ''}`}
-              onClick={() => updateMural(room.code, { id: s.id, revealPlatform: false })}
-            >
-              <b>{names.get(s.user_id) ?? 'Cliente'}</b>
-              <small>{item.cenario}</small>
-            </button>
-          )
-        })}
+        {finals.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            className={`mural-item ${!revealOn && item.id === focus?.id ? 'active' : ''}`}
+            onClick={() => updateMural(room.code, { id: item.id, revealPlatform: false })}
+          >
+            <b>{item.author}</b>
+            <small>{item.order.cenario}</small>
+          </button>
+        ))}
       </aside>
       {revealOn ? (
         <PlatformReveal />
-      ) : sel && order ? (
-        <Sheet kicker={`Modelo Observer de ${names.get(sel.user_id) ?? 'Cliente'}`} title={order.cenario}>
+      ) : sel ? (
+        <Sheet kicker={`Modelo Observer de ${sel.author}`} title={sel.order.cenario}>
           <div className="chips mural-roles">
             <span className="chip">
-              <b>Publicadora:</b> {order.publicadora}
+              <b>Publicadora:</b> {sel.order.publicadora}
             </span>
             <span className="chip">
-              <b>Evento:</b> {order.evento}
+              <b>Evento:</b> {sel.order.evento}
             </span>
             <span className="chip">
-              <b>Assinantes:</b> {order.assinantes.join(', ')}
+              <b>Assinantes:</b> {sel.order.assinantes.join(', ')}
             </span>
           </div>
-          <Code big>{generateObserverSkeleton(order)}</Code>
+          <Code big>{generateObserverSkeleton(sel.order)}</Code>
         </Sheet>
       ) : (
         <Sheet title="Escolha um modelo à esquerda" className="center">

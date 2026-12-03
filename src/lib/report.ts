@@ -1,4 +1,5 @@
 import { BLOOM_LEVELS, ESTACAO1, ESTACAO2, ESTACAO3, RELATORIO } from './content'
+import { e1Mistakes, formatE1MistakeShort, reviewGuess, reviewObserverModel } from './feedback'
 import {
   buildLeaderboard,
   formatDelay,
@@ -202,6 +203,13 @@ export function studentReport(rows: ReportRow[]) {
     order ? `${RELATORIO.encomenda(order.cenario, order.assinantes.length)} (${lessonScore.encomenda} pts)` : '',
   ]
 
+  const guess = payloadString(by.palpite?.payload, 'texto')
+  const guessFeedback = reviewGuess(guess)
+  const e1ErrorNotes = by.e1 ? e1Mistakes(by.e1.payload).map(formatE1MistakeShort) : []
+  const orderReview = order ? reviewObserverModel(order) : []
+  const orderNotes = orderReview.map((item) => `${item.icon} ${item.text}`)
+  const notesByLevel: string[][] = [[], [], e1ErrorNotes, [], [], orderNotes]
+
   return {
     r1,
     r2,
@@ -216,12 +224,15 @@ export function studentReport(rows: ReportRow[]) {
     e2: e2Grade ? e2Grade.ok : null,
     e3: by.e3 ? correctE3(by.e3.payload) : null,
     word: payloadString(by.palavra?.payload, 'texto'),
-    guess: payloadString(by.palpite?.payload, 'texto'),
+    guess,
+    guessFeedback,
     order,
+    orderReview,
     bloom: BLOOM_LEVELS.map((level, i) => ({
       level,
       done: completed[i],
       text: completed[i] ? texts[i] : RELATORIO.ausente,
+      notes: completed[i] ? notesByLevel[i] : [],
     })),
   }
 }
