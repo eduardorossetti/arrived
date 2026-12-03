@@ -12,5 +12,11 @@ const proxy = {
 export default defineConfig({
   plugins: [react()],
   server: { host: true, proxy },
-  preview: { host: true, port: 4173, strictPort: true, allowedHosts: ['.trycloudflare.com'], proxy },
+  preview: {
+    host: true,
+    port: 4173,
+    strictPort: true,
+    allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok.app'],
+    proxy,
+  },
 })

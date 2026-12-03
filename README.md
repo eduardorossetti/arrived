@@ -50,6 +50,8 @@ cloudflared tunnel --url http://localhost:4173        # em outro terminal
 
 Abra o host pelo endereço `trycloudflare.com` para que o QR aponte para ele.
 
+Plano B, se a Cloudflare recusar o túnel (erro 429 por excesso de pedidos): `ngrok http 4173` e abra o host pelo endereço `…ngrok-free.app` mostrado em *Forwarding*. No plano gratuito, cada pessoa clica uma vez em **Visit Site** na página de aviso do ngrok.
+
 ## Organização
 
 - `src/lib/phases.ts`: 21 fases, 10 steps, 8 timers e régua de Bloom.
