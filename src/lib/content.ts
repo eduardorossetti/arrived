@@ -317,7 +317,7 @@ export const ESTACAO2 = {
       },
     ],
   },
-  pergunta: 'Segundo as definições do artigo, quais formas de desacoplamento a assinatura da rodada 3 garantiu?',
+  pergunta: 'Pelas definições da seção 2, quais formas de desacoplamento a assinatura da rodada 3 garantiu na prática?',
   opcoes: [
     { id: 'espaco' as const, nome: 'Espaço' },
     { id: 'tempo' as const, nome: 'Tempo' },
@@ -485,6 +485,24 @@ const EXEMPLO_R2: ApoioBloco = {
   codigo: ['para cada cliente em todosOsClientes:', '    cliente.avisar("seu pedido saiu")'].join('\n'),
 }
 
+const EXEMPLO_MECANISMO: ApoioBloco = {
+  titulo: 'Mecanismo — lista, inscrição e aviso',
+  nota: 'Dentro da classe há um array onde ficam os assinantes. Os métodos públicos são subscribe e unsubscribe: subscriber é o objeto que entra nesse array. Quando o estado muda, notify percorre o array e chama update em cada item. Esse update é o aviso chegando. Quem entra no array implementa a mesma interface, com esse update. A publicadora chama o método sem saber se o assinante é uma tela, um e-mail ou um celular, e um assinante novo entra sem alterar a classe dela.',
+  codigo: [
+    'assinantes = []',
+    '',
+    'subscribe(assinante):',
+    '    assinantes.adicionar(assinante)',
+    '',
+    'unsubscribe(assinante):',
+    '    assinantes.remover(assinante)',
+    '',
+    'notify():',
+    '    para cada assinante em assinantes:',
+    '        assinante.update(this)',
+  ].join('\n'),
+}
+
 const EXEMPLO_R3: ApoioBloco = {
   titulo: 'Rodada 3 — assinar e ser chamado',
   nota: 'Quem se importa entra na lista uma vez. Quando o estado muda, só essa lista é chamada. É o mesmo mecanismo de botao.addEventListener("click", atualizar): você registra o interesse, e o botão te chama. Você não fica num laço perguntando "já clicaram?".',
@@ -503,7 +521,7 @@ export const APOIO_PROFESSOR: Partial<Record<string, ApoioBloco[]>> = {
   r1_resultado: [EXEMPLO_R1],
   r2_resultado: [EXEMPLO_R2],
   r3_resultado: [EXEMPLO_R3],
-  diagnostico: [EXEMPLO_R1, EXEMPLO_R2, EXEMPLO_R3],
+  diagnostico: [EXEMPLO_MECANISMO, EXEMPLO_R1, EXEMPLO_R2, EXEMPLO_R3],
   e1_resultado: [
     {
       titulo: 'O canal, em código',
@@ -526,6 +544,12 @@ export const APOIO_PROFESSOR: Partial<Record<string, ApoioBloco[]>> = {
     {
       titulo: 'Ligar às rodadas',
       nota: 'A proposta A é a rodada 1: o cliente fica num laço perguntando o status. A proposta B é a rodada 3: o cliente assina, e o pedido chama update quando o status muda. Novos assinantes entram sem alterar a classe Pedido.',
+    },
+  ],
+  mural: [
+    {
+      titulo: 'Revelação — vocês já eram assinantes',
+      nota: 'Desde o QR code, o celular de cada aluno assinou o canal da sala uma vez, no subscribe do fim do código. Esse canal é a publicadora, como a loja e o canal de vídeos. Quando você aperta Próxima, a fase muda: esse é o evento. O Supabase chama setRoom em cada celular inscrito. Essa chamada é o update, e a tela troca sem um laço perguntando se a fase já mudou.',
     },
   ],
 }
@@ -553,7 +577,7 @@ export const FALAS: Record<string, string> = {
   e1: 'Subimos para Aplicar. Cenário novo: um canal de vídeos que notifica seus inscritos quando publica vídeo novo. Em 60 segundos, identifiquem no celular quem é a publicadora, quem são os assinantes, qual é o evento e o que corresponde ao subscribe.',
   e1_resultado:
     'Vejam as barras por papel: o canal é a publicadora, os inscritos são os assinantes, o vídeo publicado é o evento e clicar em Inscrever-se é o subscribe.',
-  e2: 'Entramos em Analisar, com pesquisa em artigo publicado em periódico com JCR: Eugster e colegas, ACM Computing Surveys 2003. No celular e no telão está a seção 2 do artigo na íntegra (p. 2–4), no original em inglês, com um botão para traduzir — leiam e respondam. O PDF completo continua disponível se quiserem. Vocês têm 2 minutos: segundo as definições do artigo, quais formas de desacoplamento a assinatura da rodada 3 garantiu?',
+  e2: 'Entramos em Analisar, com pesquisa em artigo publicado em periódico com JCR: Eugster e colegas, ACM Computing Surveys 2003. No celular e no telão está a seção 2 do artigo na íntegra (p. 2–4), no original em inglês, com um botão para traduzir — leiam e respondam. O PDF completo continua disponível se quiserem. Vocês têm 2 minutos: pelas definições da seção 2, quais formas de desacoplamento a assinatura da rodada 3 garantiu na prática?',
   e2_resultado:
     'Olhem a lista na tela. Espaço e sincronização foram garantidos na rodada 3. Tempo não: quem entrou ou assinou depois perdeu o aviso, porque ele não ficou guardado. Desempenho e segurança não são formas de desacoplamento no artigo.',
   e3: 'Chegamos a Avaliar. Queremos avisar o cliente quando o pedido sair para entrega. Proposta A usa laço consultando o status; Proposta B usa Observer. Em 60 segundos, escolham uma e justifiquem.',

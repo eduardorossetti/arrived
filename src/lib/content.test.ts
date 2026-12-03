@@ -25,7 +25,7 @@ describe('ESTACAO2 seção 2 na íntegra', () => {
 
   it('mantém pergunta única, opções e gabarito da pesquisa', () => {
     expect(ESTACAO2.pergunta).toBe(
-      'Segundo as definições do artigo, quais formas de desacoplamento a assinatura da rodada 3 garantiu?',
+      'Pelas definições da seção 2, quais formas de desacoplamento a assinatura da rodada 3 garantiu na prática?',
     )
     expect(ESTACAO2.gabarito).toEqual(['espaco', 'sincronizacao'])
     expect(ESTACAO2.opcoes.map((o) => o.id)).toEqual(['espaco', 'tempo', 'sincronizacao', 'desempenho', 'seguranca'])
@@ -34,7 +34,7 @@ describe('ESTACAO2 seção 2 na íntegra', () => {
   it('atualiza a fala do professor para a seção 2 na íntegra e pergunta única', () => {
     expect(FALAS.e2).toMatch(/seção 2/i)
     expect(FALAS.e2).toMatch(/íntegra|integra/i)
-    expect(FALAS.e2).toMatch(/formas de desacoplamento a assinatura da rodada 3/i)
+    expect(FALAS.e2).toMatch(/formas de desacoplamento a assinatura da rodada 3 garantiu na prática/i)
     expect(FALAS.e2).not.toMatch(/três formas de desacoplamento do artigo e quais delas/i)
     expect(FALAS.e2).not.toMatch(/vejam o resumo e a seção 2/i)
   })
@@ -42,14 +42,26 @@ describe('ESTACAO2 seção 2 na íntegra', () => {
   it('dá ao professor um exemplo de código por rodada no diagnóstico', () => {
     const blocos = APOIO_PROFESSOR.diagnostico ?? []
     expect(blocos.map((b) => b.titulo)).toEqual([
+      'Mecanismo — lista, inscrição e aviso',
       'Rodada 1 — ficar perguntando',
       'Rodada 2 — avisar todo mundo',
       'Rodada 3 — assinar e ser chamado',
     ])
-    expect(blocos[0]?.codigo).toMatch(/consultarStatus/)
-    expect(blocos[1]?.codigo).toMatch(/todosOsClientes/)
-    expect(blocos[2]?.codigo).toMatch(/assinante\.update/)
+    expect(blocos[0]?.nota).toMatch(/subscribe e unsubscribe/)
+    expect(blocos[0]?.codigo).toMatch(/notify\(\)/)
+    expect(blocos[1]?.codigo).toMatch(/consultarStatus/)
+    expect(blocos[2]?.codigo).toMatch(/todosOsClientes/)
+    expect(blocos[3]?.codigo).toMatch(/assinante\.update/)
     expect(FALAS.e2_resultado).toMatch(/não ficou guardado/)
     expect(FALAS.e2_resultado).toMatch(/formas de desacoplamento/)
+  })
+})
+
+describe('revelação no painel do professor', () => {
+  it('resume os papéis do código para a explicação', () => {
+    const nota = APOIO_PROFESSOR.mural?.[0]?.nota ?? ''
+    expect(nota).toMatch(/subscribe/)
+    expect(nota).toMatch(/setRoom/)
+    expect(nota).toMatch(/publicadora/)
   })
 })
