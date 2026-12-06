@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ESTACAO1, VOTO } from './content'
+import { localizedStation1, localizedVote } from '../i18n/lesson'
 import {
   e1Mistakes,
   e2MistakeNotes,
@@ -11,216 +11,214 @@ import {
   reviewObserverModel,
 } from './feedback'
 
-describe('reviewObserverModel (Encomenda / Criar)', () => {
-  it('não exibe itens quando o formulário está vazio', () => {
-    expect(reviewObserverModel({ cenario: '', publicadora: '', evento: '', assinantes: ['', '', ''] })).toEqual([])
+describe('reviewObserverModel (Create)', () => {
+  it('returns no items when the form is empty', () => {
+    expect(reviewObserverModel({ scenario: '', publisher: '', event: '', subscribers: ['', '', ''] })).toEqual([])
     expect(reviewObserverModel(null)).toEqual([])
   })
 
-  it('alerta quando publicadora e assinante são iguais ignorando acento, caixa e espaços', () => {
+  it('warns when publisher and subscriber are equal ignoring accents, case, and whitespace', () => {
     const items = reviewObserverModel({
-      cenario: 'Aviso de chuva',
-      publicadora: 'Estação Meteorológica',
-      evento: 'chuva_detectada',
-      assinantes: ['estacao meteorologica'],
+      scenario: 'Rain alert',
+      publisher: 'Weather Station',
+      event: 'rain_detected',
+      subscribers: ['weatherstation'],
     })
     expect(items).toHaveLength(1)
     expect(items[0].icon).toBe('💡')
-    expect(items[0].text).toContain('não deve ser também assinante dela mesma')
+    expect(items[0].text).toContain('should not also be a subscriber to itself')
   })
 
-  it('alerta quando há assinantes repetidos (normalizado)', () => {
+  it('warns when there are duplicate subscribers (normalized)', () => {
     const items = reviewObserverModel({
-      cenario: 'Queda de preço',
-      publicadora: 'MonitorDeVoos',
-      evento: 'preco_baixou',
-      assinantes: ['App Celular', 'appcelular'],
+      scenario: 'Price drop',
+      publisher: 'FlightMonitor',
+      event: 'price_dropped',
+      subscribers: ['Mobile App', 'mobileapp'],
     })
-    expect(items.some((i) => i.icon === '💡' && i.text.includes('repetidos'))).toBe(true)
+    expect(items.some((i) => i.icon === '💡' && i.text.includes('duplicate'))).toBe(true)
     expect(items.some((i) => i.kind === 'ok')).toBe(false)
   })
 
-  it('detecta eventos escritos como ação a fazer e aceita passado/particípio ou underscore', () => {
-    expect(looksLikePastEvent('preco_baixou')).toBe(true)
-    expect(looksLikePastEvent('chegou')).toBe(true)
-    expect(looksLikePastEvent('baixou')).toBe(true)
-    expect(looksLikePastEvent('subiu')).toBe(true)
-    expect(looksLikePastEvent('publicado')).toBe(true)
-    expect(looksLikePastEvent('mensagem recebida')).toBe(true)
+  it('flags action-style events and accepts past tense or snake_case names', () => {
+    expect(looksLikePastEvent('price_dropped')).toBe(true)
+    expect(looksLikePastEvent('arrived')).toBe(true)
+    expect(looksLikePastEvent('dropped')).toBe(true)
+    expect(looksLikePastEvent('published')).toBe(true)
+    expect(looksLikePastEvent('message received')).toBe(true)
     expect(looksLikePastEvent('priceChanged')).toBe(true)
     expect(looksLikePastEvent('statusUpdated')).toBe(true)
     expect(looksLikePastEvent('orderCreated')).toBe(true)
-    expect(looksLikePastEvent('boleto venceu')).toBe(true)
+    expect(looksLikePastEvent('invoice expired')).toBe(true)
 
-    expect(looksLikePastEvent('avisar')).toBe(false)
-    expect(looksLikePastEvent('notificar cliente')).toBe(false)
-    expect(looksLikePastEvent('enviar pedido')).toBe(false)
-    expect(looksLikePastEvent('promocao')).toBe(false)
+    expect(looksLikePastEvent('notify')).toBe(false)
+    expect(looksLikePastEvent('notify customer')).toBe(false)
+    expect(looksLikePastEvent('send order')).toBe(false)
+    expect(looksLikePastEvent('promo')).toBe(false)
     expect(looksLikePastEvent('___')).toBe(false)
 
     const items = reviewObserverModel({
-      cenario: 'Promoção',
-      publicadora: 'Loja',
-      evento: 'avisar cliente',
-      assinantes: ['App', 'Email'],
+      scenario: 'Sale',
+      publisher: 'Store',
+      event: 'notify customer',
+      subscribers: ['App', 'Email'],
     })
     expect(items).toHaveLength(1)
     expect(items[0].icon).toBe('💡')
-    expect(items[0].text).toContain('algo que aconteceu')
+    expect(items[0].text).toContain('something that happened')
   })
 
-  it('dá ✔ e dica encorajadora (não erro) quando há apenas 1 assinante válido', () => {
+  it('gives ✔ and an encouraging tip (not an error) when there is only 1 valid subscriber', () => {
     const items = reviewObserverModel({
-      cenario: 'Queda de preço',
-      publicadora: 'MonitorDeVoos',
-      evento: 'preco_baixou',
-      assinantes: ['AppCelular'],
+      scenario: 'Price drop',
+      publisher: 'FlightMonitor',
+      event: 'price_dropped',
+      subscribers: ['MobileApp'],
     })
     expect(items).toHaveLength(2)
     expect(items[0].icon).toBe('✔')
-    expect(items[0].text).toContain('Papéis bem separados')
+    expect(items[0].text).toContain('Roles are cleanly separated')
     expect(items[1].icon).toBe('💡')
-    expect(items[1].text).toContain('Funciona!')
+    expect(items[1].text).toContain('It works!')
   })
 
-  it('retorna apenas ✔ quando tudo está bem separado com 2 ou mais assinantes', () => {
+  it('returns only ✔ when roles are well separated with 2 or more subscribers', () => {
     const items = reviewObserverModel({
-      cenario: 'Queda de preço',
-      publicadora: 'MonitorDeVoos',
-      evento: 'preco_baixou',
-      assinantes: ['AppCelular', 'ServicoEmail'],
+      scenario: 'Price drop',
+      publisher: 'FlightMonitor',
+      event: 'price_dropped',
+      subscribers: ['MobileApp', 'EmailService'],
     })
     expect(items).toEqual([
       {
         kind: 'ok',
         icon: '✔',
-        text: 'Papéis bem separados: a publicadora não precisa conhecer as classes concretas dos assinantes.',
+        text: 'Roles are cleanly separated: the publisher does not need to know concrete subscriber classes.',
       },
     ])
   })
 })
 
-describe('Estação 1 — porquê de cada alternativa errada', () => {
-  it('todas as alternativas erradas em ESTACAO1 têm explicação `porque` preenchida e as corretas não', () => {
-    for (const q of ESTACAO1.perguntas) {
-      for (const opt of q.opcoes) {
-        if (opt.id === q.gabarito) {
-          expect(opt.porque).toBeUndefined()
+describe('Station 1 — explanation for every wrong option', () => {
+  it('every wrong Station 1 option has a non-empty explanation and correct options do not', () => {
+    for (const q of localizedStation1().questions) {
+      for (const opt of q.options) {
+        if (opt.id === q.answerKey) {
+          expect(opt.why).toBeUndefined()
         } else {
-          expect(opt.porque, `${q.id}/${opt.id} deve ter porque`).toBeTruthy()
+          expect(opt.why, `${q.id}/${opt.id} should have an explanation`).toBeTruthy()
         }
       }
     }
   })
 
-  it('lista apenas os erros cometidos com o respectivo porquê e resposta correta', () => {
+  it('lists only mistakes with their explanation and correct answer', () => {
     expect(
       e1Mistakes({
-        publicadora: 'canal',
-        assinante: 'inscritos',
-        evento: 'video_publicado',
-        subscribe: 'botao_inscrever',
+        publisher: 'channel',
+        subscriber: 'subscribers',
+        event: 'video_published',
+        subscribe: 'subscribe_button',
       }),
     ).toEqual([])
 
     const mistakes = e1Mistakes({
-      publicadora: 'inscritos',
-      assinante: 'inscritos',
-      evento: 'assistir',
-      subscribe: 'botao_inscrever',
+      publisher: 'subscribers',
+      subscriber: 'subscribers',
+      event: 'watch',
+      subscribe: 'subscribe_button',
     })
     expect(mistakes).toHaveLength(2)
     expect(mistakes[0]).toMatchObject({
-      id: 'publicadora',
-      papel: 'Publicadora',
-      marcou: 'Os inscritos do canal',
-      correta: 'O canal de vídeos',
+      id: 'publisher',
+      role: 'Publisher',
+      selected: 'The channel subscribers',
+      correct: 'The video channel',
     })
-    expect(mistakes[0].porque).toContain('Quem publica é o canal')
+    expect(mistakes[0].why).toContain('The channel is the publisher')
     expect(mistakes[1]).toMatchObject({
-      id: 'evento',
-      papel: 'Evento',
-      marcou: 'Assistir ao vídeo',
-      correta: 'Um vídeo novo ser publicado',
+      id: 'event',
+      role: 'Event',
+      selected: 'Watching the video',
+      correct: 'A new video being published',
     })
-    expect(mistakes[1].porque).toContain('Assistir acontece depois do aviso')
-    expect(formatE1MistakeShort(mistakes[0])).toContain('Publicadora')
-    expect(formatE1MistakeShort(mistakes[0])).toContain('Quem publica é o canal')
+    expect(mistakes[1].why).toContain('Watching happens after the notification')
+    expect(formatE1MistakeShort(mistakes[0])).toContain('Publisher')
+    expect(formatE1MistakeShort(mistakes[0])).toContain('The channel is the publisher')
   })
 
-  it('trata resposta em branco (envio parcial) sem quebrar', () => {
-    const mistakes = e1Mistakes({ publicadora: 'canal', assinante: '', evento: '', subscribe: '' })
+  it('handles blank answers (partial submission) without crashing', () => {
+    const mistakes = e1Mistakes({ publisher: 'channel', subscriber: '', event: '', subscribe: '' })
     expect(mistakes).toHaveLength(3)
-    expect(mistakes[0].marcou).toBeNull()
-    expect(mistakes[0].porque).toBeNull()
-    expect(formatE1MistakeShort(mistakes[0])).toContain('sem resposta')
+    expect(mistakes[0].selected).toBeNull()
+    expect(mistakes[0].why).toBeNull()
+    expect(formatE1MistakeShort(mistakes[0])).toContain('no answer selected')
   })
 })
 
-describe('e2MistakeNotes (Estação 2)', () => {
-  it('não gera notas quando o gabarito está exato', () => {
+describe('e2MistakeNotes (Station 2)', () => {
+  it('returns no notes when the answer matches the key', () => {
     expect(
       e2MistakeNotes({
-        dimensoes: [],
-        rodada3: ['espaco', 'sincronizacao'],
-        justificativa: '',
+        dimensions: [],
+        round3: ['space', 'synchronization'],
+        justification: '',
       }),
     ).toEqual([])
   })
 
-  it('explica Tempo e distratores quando marcados', () => {
+  it('explains Time and distractors when selected', () => {
     const notes = e2MistakeNotes({
-      dimensoes: [],
-      rodada3: ['espaco', 'tempo', 'desempenho'],
-      justificativa: '',
+      dimensions: [],
+      round3: ['space', 'time', 'performance'],
+      justification: '',
     })
     expect(notes).toHaveLength(2)
-    expect(notes[0]).toMatch(/não precisam estar conectadas ao mesmo tempo/i)
-    expect(notes[0]).toMatch(/não ficou guardado/i)
-    expect(notes[0]).not.toMatch(/time decoupling/i)
-    expect(notes[1]).toMatch(/não são formas de desacoplamento/i)
+    expect(notes[0]).toMatch(/do not need to be connected at the same time/i)
+    expect(notes[0]).toMatch(/not stored/i)
+    expect(notes[1]).toMatch(/not forms of decoupling/i)
   })
 })
 
-describe('reviewGuess (Palpite × objetivo)', () => {
-  it('retorna null quando não há envio ou apenas espaços', () => {
+describe('reviewGuess (Guess vs objective)', () => {
+  it('returns null when empty or whitespace only', () => {
     expect(reviewGuess('')).toBeNull()
     expect(reviewGuess('   ')).toBeNull()
   })
 
-  it('reconhece palavras-chave normalizadas (acentos e maiúsculas)', () => {
+  it('matches normalized keywords regardless of case', () => {
     for (const phrase of [
-      'Aprender o padrão Observer na prática',
-      'Receber NOTIFICAÇÃO quando chega produto',
-      'Mandar aviso para o cliente',
-      'Usar assinatura na loja',
-      'Reduzir desacoplamento entre classes',
-      'Disparar eventos de estoque',
-      'Conhecer um padrão de projeto',
+      'Learn the Observer pattern in practice',
+      'Receive NOTIFICATION when a product arrives',
+      'Send an alert to the customer',
+      'Use a subscription at the store',
+      'Reduce coupling between classes',
+      'Trigger stock events',
+      'Learn a software design pattern',
     ]) {
       const res = reviewGuess(phrase)
-      expect(res?.matched, `esperava match para "${phrase}"`).toBe(true)
-      expect(res?.text).toContain('✔ Seu palpite chegou perto')
-      expect(res?.text).toContain('sem acoplar quem avisa a quem é avisado')
+      expect(res?.matched, `expected match for "${phrase}"`).toBe(true)
+      expect(res?.text).toContain('✔ Your guess came close')
+      expect(res?.text).toContain('without coupling the sender to the receivers')
     }
   })
 
-  it('devolve incentivo padrão quando o palpite não cita palavras-chave', () => {
-    const res = reviewGuess('Fazer um jogo de compras mais rápido')
+  it('returns default encouragement when the guess mentions no keywords', () => {
+    const res = reviewGuess('Make a faster shopping game')
     expect(res).toEqual({
       matched: false,
       term: null,
-      text: 'O objetivo era: avisar objetos sobre eventos sem acoplá-los. Guarde seu palpite — vamos ver onde ele aparece nas estações.',
+      text: 'The objective was: notify objects about events without coupling them. Keep your guess in mind — we will see where it shows up in the stations.',
     })
   })
 })
 
-describe('getVoteFeedback (Votação r3_resultado)', () => {
-  it('retorna a devolutiva de cada opção de voto e null para valor inválido', () => {
-    for (const opt of VOTO.opcoes) {
-      expect(opt.devolutiva).toBeTruthy()
+describe('getVoteFeedback (Vote in r3_result)', () => {
+  it('returns feedback for each vote option and null for invalid values', () => {
+    for (const opt of localizedVote().options) {
+      expect(opt.feedback).toBeTruthy()
       const fb = getVoteFeedback(opt.id)
-      expect(fb?.text).toBe(opt.devolutiva)
+      expect(fb?.text).toBe(opt.feedback)
       expect(fb?.correct).toBe(opt.id === 3)
     }
     expect(getVoteFeedback(0)).toBeNull()

@@ -12,12 +12,12 @@ import {
 import { type PhaseId, phaseOf } from './phases'
 import { SCORING_STEPS } from './report'
 
-import type { FeiraEvent, FeiraSubscription } from './feira'
+import type { FairEvent, FairSubscription } from './fair'
 
-export type { FeiraEvent, FeiraSubscription }
+export type { FairEvent, FairSubscription }
 
 const rawUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
-// 'same-origin': a API do Supabase é servida pelo mesmo endereço do app (proxy do Vite + túnel), ver README.
+// 'same-origin': Supabase API is served from the same origin as the app (Vite proxy + tunnel), see README.
 const url = rawUrl === 'same-origin' ? window.location.origin : rawUrl
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
@@ -33,16 +33,16 @@ export type Room = {
   phase_started_at: string
   timer_seconds: number | null
   timer_started_at: string | null
-  /** null = timer correndo; preenchido = pausado desde esse instante (relógio do servidor). */
+  /** null = timer running; set = paused since that timestamp (server clock). */
   timer_paused_at?: string | null
-  /** Carimbo do servidor da última mudança de fase/timer, para descartar leituras antigas. */
+  /** Server timestamp of the last phase/timer change, used to drop stale reads. */
   timer_changed_at?: string
   data: {
-    mural?: { id?: string | null; revealPlatform?: boolean }
-    diagnosticoQuadro?: 0 | 1
+    fair?: { id?: string | null; revealPlatform?: boolean }
+    diagnosisFrame?: 0 | 1
     seed?: string
-    chegadaAlvoMs?: Partial<Record<RoundStep, number>>
-    esgotaAlvoMs?: Partial<Record<RoundStep, number>>
+    arrivalTargetMs?: Partial<Record<RoundStep, number>>
+    soldOutTargetMs?: Partial<Record<RoundStep, number>>
   }
 }
 
@@ -58,7 +58,7 @@ export type Submission<P = Record<string, unknown>> = {
   updated_at: string
 }
 
-/* ---------- sessão anônima ---------- */
+/* ---------- anonymous session ---------- */
 
 let sessionPromise: Promise<string> | null = null
 
@@ -69,7 +69,7 @@ function ensureSession(): Promise<string> {
     const { data: signed, error } = await supabase.auth.signInAnonymously()
     if (error || !signed.user) {
       sessionPromise = null
-      throw error ?? new Error('Falha no login anônimo')
+      throw error ?? new Error('Anonymous sign-in failed')
     }
     return signed.user.id
   })()
@@ -85,7 +85,7 @@ export function useSession(): { uid: string | null; error: string | null } {
   return { uid, error }
 }
 
-/* ---------- relógio do servidor ---------- */
+/* ---------- server clock ---------- */
 
 let clockOffset = 0
 let clockSynced = false
@@ -106,7 +106,7 @@ function syncClock(): Promise<void> {
     }
   })()
     .catch(() => {
-      /* tenta novamente no próximo ciclo */
+      /* retry on next cycle */
     })
     .finally(() => {
       clockPromise = null
@@ -116,12 +116,12 @@ function syncClock(): Promise<void> {
 
 export const serverNow = () => Date.now() + clockOffset
 
-/** Segundos restantes do timer da sala (null = sem timer). Atualiza 4x por segundo; congela enquanto pausado. */
+/** Remaining room timer seconds (null = no timer). Ticks 4x/sec; freezes while paused. */
 export function useRemaining(room: Room | null): {
   remaining: number | null
   synced: boolean
   paused: boolean
-  /** Parado no tempo cheio, aguardando o ▶ Iniciar (o servidor carimba início e pausa no mesmo instante). */
+  /** Held at full duration, waiting for Start (server stamps start and pause at the same instant). */
   waiting: boolean
 } {
   const [, tick] = useState(0)
@@ -149,7 +149,7 @@ export function useRemaining(room: Room | null): {
   if (!room || room.timer_seconds === null || !room.timer_started_at)
     return { remaining: null, synced: clockSynced, paused: false, waiting: false }
   const started = Date.parse(room.timer_started_at)
-  // Pausado: o restante só depende de horários do servidor, então não precisa do relógio sincronizado.
+  // Paused: remaining depends only on server timestamps, so no clock sync is needed.
   if (room.timer_paused_at) {
     const elapsed = (Date.parse(room.timer_paused_at) - started) / 1000
     return { remaining: Math.max(0, room.timer_seconds - elapsed), synced: clockSynced, paused, waiting }
@@ -159,9 +159,9 @@ export function useRemaining(room: Room | null): {
   return { remaining: Math.max(0, room.timer_seconds - elapsed), synced: clockSynced, paused, waiting }
 }
 
-/* ---------- assinaturas em tempo real ---------- */
+/* ---------- realtime subscriptions ---------- */
 
-/** Rede de segurança: além do Realtime, relê o banco a cada POLL_MS (eventos podem se perder numa reconexão). */
+/** Safety net: in addition to Realtime, re-fetches every POLL_MS (events can be missed on reconnect). */
 const POLL_MS = 4000
 
 function useChannel(
@@ -180,23 +180,23 @@ function useChannel(
       .then(() => {
         if (cancelled) return
         void Promise.resolve(ready.current()).catch(() => {
-          /* preserva o estado */
+          /* preserve existing state */
         })
         ch = setup(supabase.channel(name)).subscribe((status) => {
-          // Refaz a leitura a cada (re)conexão para não perder eventos.
+          // Reload on every (re)connection so no events are missed.
           if (status === 'SUBSCRIBED')
             void Promise.resolve(ready.current()).catch(() => {
-              /* tenta no polling */
+              /* retry on poll */
             })
         })
       })
       .catch(() => {
-        /* o polling repete a leitura */
+        /* polling will retry */
       })
     const poll = setInterval(() => {
       if (!cancelled && document.visibilityState === 'visible')
         void Promise.resolve(ready.current()).catch(() => {
-          /* tenta no próximo polling */
+          /* retry on next poll */
         })
     }, POLL_MS)
     return () => {
@@ -291,7 +291,7 @@ export function usePlayers(code: string, enabled = true): Player[] {
   return [...players.values()]
 }
 
-/** Todos os envios da sala (usado pelo telão e pelas visões da turma no celular). */
+/** All submissions in the room (used by the host screen and student class views). */
 
 export function useSubmissions(code: string, enabled = true): Submission[] {
   const generation = useRef(0)
@@ -326,7 +326,7 @@ export function useSubmissions(code: string, enabled = true): Submission[] {
   return [...subs.values()]
 }
 
-/** Envios do próprio aluno, indexados por step. */
+/** Current student's own submissions, indexed by step. */
 
 export function useMySubmissions(code: string, uid: string | null) {
   const generation = useRef(0)
@@ -383,8 +383,8 @@ export async function fetchSubmission(id: string): Promise<Submission | null> {
   return data as Submission | null
 }
 
-/** Assinaturas da Feira de Observers (fase mural). */
-export function useFeiraSubscriptions(code: string, enabled = true): FeiraSubscription[] {
+/** Observer Fair subscriptions (fair phase). */
+export function useFairSubscriptions(code: string, enabled = true): FairSubscription[] {
   const generation = useRef(0)
   useEffect(() => {
     generation.current++
@@ -392,17 +392,17 @@ export function useFeiraSubscriptions(code: string, enabled = true): FeiraSubscr
       generation.current++
     }
   }, [code])
-  const [rows, setRows] = useState<Map<string, FeiraSubscription>>(new Map())
+  const [rows, setRows] = useState<Map<string, FairSubscription>>(new Map())
   const load = useCallback(async () => {
     const current = ++generation.current
     const { data, error } = await supabase.from('feira_subscriptions').select('*').eq('room_code', code)
     if (error || current !== generation.current) return
     setRows(
-      new Map(((data as FeiraSubscription[] | null) ?? []).map((s) => [`${s.subscriber_id}:${s.publisher_id}`, s])),
+      new Map(((data as FairSubscription[] | null) ?? []).map((s) => [`${s.subscriber_id}:${s.publisher_id}`, s])),
     )
   }, [code])
   useChannel(
-    `feira-subs:${code}`,
+    `fair-subs:${code}`,
     enabled,
     (ch) =>
       ch.on(
@@ -411,7 +411,7 @@ export function useFeiraSubscriptions(code: string, enabled = true): FeiraSubscr
         (p) => {
           generation.current++
           if (p.eventType === 'DELETE') {
-            const old = p.old as Partial<FeiraSubscription>
+            const old = p.old as Partial<FairSubscription>
             if (old.subscriber_id && old.publisher_id) {
               setRows((m) => {
                 const next = new Map(m)
@@ -423,7 +423,7 @@ export function useFeiraSubscriptions(code: string, enabled = true): FeiraSubscr
             }
             return
           }
-          const row = p.new as FeiraSubscription
+          const row = p.new as FairSubscription
           if (row?.subscriber_id && row?.publisher_id) {
             setRows((m) => new Map(m).set(`${row.subscriber_id}:${row.publisher_id}`, row))
           }
@@ -434,8 +434,8 @@ export function useFeiraSubscriptions(code: string, enabled = true): FeiraSubscr
   return [...rows.values()]
 }
 
-/** Disparos da Feira de Observers (fase mural). */
-export function useFeiraEvents(code: string, enabled = true): FeiraEvent[] {
+/** Observer Fair event triggers (fair phase). */
+export function useFairEvents(code: string, enabled = true): FairEvent[] {
   const generation = useRef(0)
   useEffect(() => {
     generation.current++
@@ -443,7 +443,7 @@ export function useFeiraEvents(code: string, enabled = true): FeiraEvent[] {
       generation.current++
     }
   }, [code])
-  const [rows, setRows] = useState<Map<string, FeiraEvent>>(new Map())
+  const [rows, setRows] = useState<Map<string, FairEvent>>(new Map())
   const load = useCallback(async () => {
     const current = ++generation.current
     const { data, error } = await supabase
@@ -452,10 +452,10 @@ export function useFeiraEvents(code: string, enabled = true): FeiraEvent[] {
       .eq('room_code', code)
       .order('created_at', { ascending: true })
     if (error || current !== generation.current) return
-    setRows(new Map(((data as FeiraEvent[] | null) ?? []).map((e) => [e.id, e])))
+    setRows(new Map(((data as FairEvent[] | null) ?? []).map((e) => [e.id, e])))
   }, [code])
   useChannel(
-    `feira-events:${code}`,
+    `fair-events:${code}`,
     enabled,
     (ch) =>
       ch.on(
@@ -463,7 +463,7 @@ export function useFeiraEvents(code: string, enabled = true): FeiraEvent[] {
         { event: 'INSERT', schema: 'public', table: 'feira_events', filter: `room_code=eq.${code}` },
         (p) => {
           generation.current++
-          const row = p.new as FeiraEvent
+          const row = p.new as FairEvent
           if (row?.id) setRows((m) => new Map(m).set(row.id, row))
         },
       ),
@@ -472,7 +472,7 @@ export function useFeiraEvents(code: string, enabled = true): FeiraEvent[] {
   return [...rows.values()]
 }
 
-export async function subscribeFeira(code: string, publisherId: string) {
+export async function subscribeFair(code: string, publisherId: string) {
   const { error } = await supabase.from('feira_subscriptions').insert({
     room_code: code,
     publisher_id: publisherId,
@@ -480,7 +480,7 @@ export async function subscribeFeira(code: string, publisherId: string) {
   if (error) throw error
 }
 
-export async function unsubscribeFeira(code: string, publisherId: string) {
+export async function unsubscribeFair(code: string, publisherId: string) {
   const uid = await ensureSession()
   const { error } = await supabase
     .from('feira_subscriptions')
@@ -491,13 +491,13 @@ export async function unsubscribeFeira(code: string, publisherId: string) {
   if (error) throw error
 }
 
-export async function fireFeiraEvent(code: string, evento: string) {
-  const { data, error } = await supabase.from('feira_events').insert({ room_code: code, evento }).select().single()
+export async function fireFairEvent(code: string, event: string) {
+  const { data, error } = await supabase.from('feira_events').insert({ room_code: code, event }).select().single()
   if (error) throw error
-  return data as FeiraEvent
+  return data as FairEvent
 }
 
-/** Lê envios pontuados da aula (r1–r3, e1–e3, encomenda) e nomes da sala apenas na fase `podio`. */
+/** Reads scored lesson submissions (r1-r3, e1-e3, order) and player names only during `podium`. */
 export function useRoomLessonScores(code: string, enabled: boolean, refreshKey = '') {
   const [rows, setRows] = useState<{ user_id: string; step: string; payload: unknown }[]>([])
   const [names, setNames] = useState<Map<string, string>>(() => new Map())
@@ -526,7 +526,7 @@ export function useRoomLessonScores(code: string, enabled: boolean, refreshKey =
         )
         setLoaded(true)
       } catch {
-        /* mantém última leitura */
+        /* keep previous snapshot */
       }
     }
     void load()
@@ -542,7 +542,7 @@ export function useRoomLessonScores(code: string, enabled: boolean, refreshKey =
   return { rows, names, loaded }
 }
 
-/* ---------- ações ---------- */
+/* ---------- actions ---------- */
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -557,7 +557,7 @@ export async function createRoom(): Promise<string> {
     }
     if (error.code !== '23505') throw error
   }
-  throw new Error('Não consegui gerar um código de sala livre.')
+  throw new Error('Could not generate an available room code.')
 }
 
 function isRoundPhase(phase: PhaseId): phase is RoundStep {
@@ -569,12 +569,12 @@ function roundPhaseData(code: string, phase: RoundStep, seed: string): Room['dat
   const soldOut = targetSoldOutMs(code, phase, seed, durationSec)
   return {
     seed,
-    chegadaAlvoMs: { [phase]: targetArrivalMs(code, phase, seed, durationSec) },
-    ...(soldOut !== null ? { esgotaAlvoMs: { [phase]: soldOut } } : {}),
+    arrivalTargetMs: { [phase]: targetArrivalMs(code, phase, seed, durationSec) },
+    ...(soldOut !== null ? { soldOutTargetMs: { [phase]: soldOut } } : {}),
   }
 }
 
-/** Ao entrar numa fase com timer, ele fica parado no tempo cheio até o professor apertar ▶ Iniciar. */
+/** Entering a timed phase holds the timer at full duration until the instructor presses Start. */
 export async function goToPhase(code: string, phase: PhaseId) {
   const timer = phaseOf(phase).timer ?? null
   const now = new Date().toISOString()
@@ -592,8 +592,8 @@ export async function goToPhase(code: string, phase: PhaseId) {
 }
 
 /**
- * Reinicia o timer com `seconds` (o servidor carimba o início). Com `keepPaused`, o novo tempo
- * fica congelado (ex.: +15 s durante a pausa); sem ele, o timer volta a correr.
+ * Resets the timer to `seconds` (server stamps start). With `keepPaused`, the new duration
+ * stays frozen (e.g. +15 s while paused); otherwise the timer starts running.
  */
 export async function setTimer(
   code: string,
@@ -619,9 +619,9 @@ export async function setTimer(
     if (adjusted !== null) {
       patch.data = {
         ...room.data,
-        chegadaAlvoMs: { ...room.data.chegadaAlvoMs, [room.phase]: adjusted },
+        arrivalTargetMs: { ...room.data.arrivalTargetMs, [room.phase]: adjusted },
         ...(adjustedSoldOut !== null
-          ? { esgotaAlvoMs: { ...room.data.esgotaAlvoMs, [room.phase]: adjustedSoldOut } }
+          ? { soldOutTargetMs: { ...room.data.soldOutTargetMs, [room.phase]: adjustedSoldOut } }
           : {}),
       }
     }
@@ -630,13 +630,13 @@ export async function setTimer(
   if (error) throw error
 }
 
-/** Pausa o timer para todos (o servidor carimba o instante da pausa). */
+/** Pauses the timer for everyone (server stamps the pause instant). */
 export async function pauseTimer(code: string) {
   const { error } = await supabase.from('rooms').update({ timer_paused_at: new Date().toISOString() }).eq('code', code)
   if (error) throw error
 }
 
-/** Retoma de onde parou: o servidor desloca o início pelo tempo em que ficou pausado. */
+/** Resumes from where it stopped: the server shifts timer_started_at by the paused duration. */
 export async function resumeTimer(code: string) {
   const { error } = await supabase.from('rooms').update({ timer_paused_at: null }).eq('code', code)
   if (error) throw error
@@ -664,7 +664,7 @@ export async function fetchMe(code: string, uid: string): Promise<Player | null>
   return data as Player | null
 }
 
-/* ---------- salas criadas neste navegador ---------- */
+/* ---------- rooms created in this browser ---------- */
 
 const HOSTED_KEY = 'chegou:salas'
 
@@ -680,6 +680,6 @@ function rememberHostedRoom(code: string) {
   try {
     localStorage.setItem(HOSTED_KEY, JSON.stringify([code, ...hostedRooms().filter((c) => c !== code)].slice(0, 10)))
   } catch {
-    /* armazenamento indisponível: só perde o atalho */
+    /* storage unavailable: shortcut simply skipped */
   }
 }

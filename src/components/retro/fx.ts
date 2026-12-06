@@ -1,5 +1,5 @@
-// Efeitos retrô sem assets: WebAudio (osciladores quadrados curtos) e vibração.
-// Som toca apenas no celular, após gesto do usuário, respeitando o botão de mudo.
+// Asset-free retro effects: WebAudio (short square oscillators) and vibration.
+// Audio plays only on the student view, after a user gesture, respecting the mute toggle.
 
 export type SoundKind = 'step' | 'nope' | 'plim' | 'alert' | 'buy' | 'win'
 
@@ -13,7 +13,7 @@ export type ToneNote = {
 
 const MUTE_STORAGE_KEY = 'chegou:retro:muted'
 
-/** Padrões sonoros originais de 8 bits (curtos e com volume baixo). */
+/** Original 8-bit sound patterns (short and low volume). */
 export const SOUND_PATTERNS: Record<SoundKind, readonly ToneNote[]> = {
   step: [
     { freq: 240, durationMs: 35, delayMs: 0, gain: 0.05, wave: 'square' },
@@ -71,7 +71,7 @@ export function normalizeBuzzPattern(pattern: number | readonly number[]): numbe
   return out
 }
 
-/** Padrão LIGADO (muted = false) quando ausente ou inválido. */
+/** Defaults to ON (muted = false) when missing or invalid. */
 export function parseMutedFlag(raw: string | null | undefined): boolean {
   return raw === '1' || raw === 'true'
 }
@@ -84,7 +84,7 @@ export function canPlaySound(opts: { muted: boolean; unlocked: boolean; studentA
   return opts.studentAudioEnabled && opts.unlocked && !opts.muted
 }
 
-/* ---------- estado de execução no navegador ---------- */
+/* ---------- browser runtime state ---------- */
 
 let audioCtx: AudioContext | null = null
 let audioUnlocked = false
@@ -96,7 +96,7 @@ function getAudioContextCtor(): typeof AudioContext | null {
   return window.AudioContext ?? w.webkitAudioContext ?? null
 }
 
-/** Ativa a permissão de som somente na visão do aluno (nunca chamada no telão). */
+/** Enables sound permission only on the student view (never called on the host projector). */
 export function setStudentAudioEnabled(enabled: boolean): void {
   studentAudioEnabled = enabled
 }
@@ -115,11 +115,11 @@ export function setMuted(muted: boolean): void {
   try {
     window.localStorage.setItem(MUTE_STORAGE_KEY, serializeMutedFlag(muted))
   } catch {
-    /* localStorage indisponível */
+    /* localStorage unavailable */
   }
 }
 
-/** Deve ser chamada a partir de um gesto do usuário para respeitar autoplay. */
+/** Must be invoked from a user gesture to satisfy autoplay policies. */
 export function unlockAudio(): boolean {
   if (!studentAudioEnabled) return false
   const Ctor = getAudioContextCtor()
@@ -128,7 +128,7 @@ export function unlockAudio(): boolean {
     if (!audioCtx) audioCtx = new Ctor()
     if (audioCtx.state === 'suspended') {
       void audioCtx.resume().catch(() => {
-        /* aguarda próximo gesto */
+        /* wait for next gesture */
       })
     }
     audioUnlocked = true
@@ -149,7 +149,7 @@ export function beep(kind: SoundKind): boolean {
   try {
     if (audioCtx.state === 'suspended') {
       void audioCtx.resume().catch(() => {
-        /* ignora se bloqueado */
+        /* ignore if blocked */
       })
     }
     const base = audioCtx.currentTime

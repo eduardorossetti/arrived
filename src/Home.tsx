@@ -1,11 +1,15 @@
 import { type FormEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { LocaleToggle } from './components/LocaleToggle'
 import { Sheet } from './components/ui'
-import { AULA } from './lib/content'
+import { useLesson } from './i18n/lesson'
 import { createRoom, hostedRooms } from './lib/room'
 
 export function Home() {
+  const { t } = useTranslation('home')
+  const lesson = useLesson()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -31,17 +35,18 @@ export function Home() {
 
   return (
     <div className="home">
-      <Sheet kicker={`${AULA.disciplina} · ${AULA.curso}`} title={AULA.tituloCompleto}>
-        <p className="lead">
-          Plataforma da aula: o professor cria a sala e projeta o telão; os alunos entram pelo QR code.
-        </p>
+      <div className="home-locale">
+        <LocaleToggle />
+      </div>
+      <Sheet kicker={`${lesson.meta.subject} · ${lesson.meta.course}`} title={lesson.meta.fullTitle}>
+        <p className="lead">{t('lead')}</p>
         <button type="button" className="primary big" onClick={create} disabled={busy}>
-          {busy ? 'Criando…' : 'Criar sala (professor)'}
+          {busy ? t('creating') : t('create_room')}
         </button>
         {err && <p className="note-red">{err}</p>}
         {rooms.length > 0 && (
           <div className="home-rooms">
-            <h3>Salas criadas neste navegador</h3>
+            <h3>{t('rooms_here')}</h3>
             {rooms.map((c) => (
               <Link key={c} to={`/host/${c}`} className="chip">
                 {c}
@@ -50,7 +55,7 @@ export function Home() {
           </div>
         )}
         <form onSubmit={join} className="home-join">
-          <label htmlFor="code">Sou aluno, código da sala:</label>
+          <label htmlFor="code">{t('student_label')}</label>
           <input
             id="code"
             value={joinCode}
@@ -59,7 +64,7 @@ export function Home() {
             placeholder="ABCDE"
           />
           <button type="submit" className="ghost">
-            Entrar
+            {t('join')}
           </button>
         </form>
       </Sheet>

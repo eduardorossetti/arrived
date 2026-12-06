@@ -1,8 +1,11 @@
+import { useTranslation } from 'react-i18next'
+
+import { formatOrdinal } from '../../i18n/lesson'
 import { ArcadeScore } from './ArcadeScore'
 import { prefersReducedMotion } from './fx'
 import { PixelSprite } from './PixelSprite'
 import { RetroStage } from './RetroStage'
-import { ESTRELA, HEROI_BAIXO_A, HEROI_PALETTE, SPRITE_PALETTE, TROFEU } from './sprites'
+import { HERO_BAIXO_A, HERO_PALETTE, SPRITE_PALETTE, STAR, TROPHY } from './sprites'
 
 import type { CSSProperties } from 'react'
 import type { LessonLeaderboardEntry } from '../../lib/report'
@@ -31,8 +34,8 @@ function buildPodiumSlots(entries: readonly LessonLeaderboardEntry[]): { slots: 
 
   const boardDelayMs = top3.length >= 3 ? 1150 : top3.length === 2 ? 800 : 400
 
-  // Ordem visual dos degraus: 2º (esquerda), 1º (centro, mais alto), 3º (direita).
-  // Revelação em sequência controlada pelo delay: 3º → 2º → 1º.
+  // Visual step order: 2nd (left), 1st (center, tallest), 3rd (right).
+  // Reveal sequence driven by delay: 3rd -> 2nd -> 1st.
   const visualOrder: { place: 1 | 2 | 3; idx: number }[] = [
     { place: 2, idx: 1 },
     { place: 1, idx: 0 },
@@ -57,74 +60,77 @@ function buildPodiumSlots(entries: readonly LessonLeaderboardEntry[]): { slots: 
 }
 
 export function FinalPodium({ entries }: { entries: LessonLeaderboardEntry[] }) {
+  const { t } = useTranslation('common')
   const reduced = prefersReducedMotion()
   const { slots, boardDelayMs } = buildPodiumSlots(entries)
 
   const boardStyle: CSSProperties | undefined =
-    !reduced && slots.length > 0 ? ({ '--podio-delay': `${boardDelayMs}ms` } as CSSProperties) : undefined
+    !reduced && slots.length > 0 ? ({ '--podium-delay': `${boardDelayMs}ms` } as CSSProperties) : undefined
 
   return (
-    <div className="split results-split podio-split">
+    <div className="split results-split podium-split">
       <RetroStage
-        kicker="Pódio final · Aula inteira"
-        title="PÓDIO FINAL"
+        kicker={t('student:podium_kicker')}
+        title={t('panels:podium_title')}
         showHorizon
-        className="result-sheet podio-stage-panel"
+        className="result-sheet podium-stage-panel"
       >
         {slots.length === 0 ? (
-          <p className="hint arcade-score-empty">Nenhuma pontuação registrada ainda.</p>
+          <p className="hint arcade-score-empty">{t('no_scores_yet')}</p>
         ) : (
-          <div className="podio-scene">
-            <ol className="podio-steps" aria-label="Pódio dos três primeiros colocados">
+          <div className="podium-scene">
+            <ol className="podium-steps" aria-label={t('panels:podium_aria')}>
               {slots.map((slot) => {
                 const animStyle: CSSProperties | undefined = reduced
                   ? undefined
-                  : ({ '--podio-delay': `${slot.delayMs}ms` } as CSSProperties)
+                  : ({ '--podium-delay': `${slot.delayMs}ms` } as CSSProperties)
                 return (
                   <li
                     key={slot.entry.userId}
-                    className={`podio-slot podio-slot-${slot.place} ${slot.isChamp ? 'podio-slot-champ' : ''} ${reduced ? '' : 'podio-reveal'}`.trim()}
+                    className={`podium-slot podium-slot-${slot.place} ${slot.isChamp ? 'podium-slot-champ' : ''} ${reduced ? '' : 'podium-reveal'}`.trim()}
                     style={animStyle}
                   >
-                    <div className="podio-avatar-col">
+                    <div className="podium-avatar-col">
                       {slot.isChamp && (
-                        <div className="podio-crown" aria-hidden="true">
-                          <PixelSprite art={ESTRELA} palette={SPRITE_PALETTE} scale={2} title="" />
-                          <PixelSprite art={TROFEU} palette={SPRITE_PALETTE} scale={2} title="" />
-                          <PixelSprite art={ESTRELA} palette={SPRITE_PALETTE} scale={2} title="" />
+                        <div className="podium-crown" aria-hidden="true">
+                          <PixelSprite art={STAR} palette={SPRITE_PALETTE} scale={2} title="" />
+                          <PixelSprite art={TROPHY} palette={SPRITE_PALETTE} scale={2} title="" />
+                          <PixelSprite art={STAR} palette={SPRITE_PALETTE} scale={2} title="" />
                         </div>
                       )}
                       <PixelSprite
-                        art={HEROI_BAIXO_A}
-                        palette={HEROI_PALETTE}
+                        art={HERO_BAIXO_A}
+                        palette={HERO_PALETTE}
                         scale={slot.place === 1 ? 4 : 3}
                         title={slot.entry.name}
-                        className="podio-hero-sprite"
+                        className="podium-hero-sprite"
                       />
                     </div>
-                    <div className="podio-label">
-                      <span className="podio-name">{slot.entry.name}</span>
-                      {slot.isChamp && <span className="podio-champ-tag">Campeão</span>}
-                      <span className="podio-pts">{slot.entry.total} PTS</span>
+                    <div className="podium-label">
+                      <span className="podium-name">{slot.entry.name}</span>
+                      {slot.isChamp && <span className="podium-champ-tag">{t('champion')}</span>}
+                      <span className="podium-pts">
+                        {slot.entry.total} {t('pts_upper')}
+                      </span>
                     </div>
-                    <div className={`podio-pedestal podio-pedestal-${slot.place}`}>
-                      <span className="podio-pedestal-rank">{slot.rank}º</span>
+                    <div className={`podium-pedestal podium-pedestal-${slot.place}`}>
+                      <span className="podium-pedestal-rank">{formatOrdinal(slot.rank)}</span>
                     </div>
                   </li>
                 )
               })}
             </ol>
-            <div className="retro-ground-strip podio-ground" aria-hidden="true" />
+            <div className="retro-ground-strip podium-ground" aria-hidden="true" />
           </div>
         )}
       </RetroStage>
 
       <RetroStage
-        kicker="Placar final · Top 5"
-        title="PLACAR DA AULA"
-        className={`result-sheet podio-board-panel ${!reduced && slots.length > 0 ? 'podio-board-reveal' : ''}`.trim()}
+        kicker={t('student:class_leaderboard_kicker')}
+        title={t('panels:leaderboard_title')}
+        className={`result-sheet podium-board-panel ${!reduced && slots.length > 0 ? 'podium-board-reveal' : ''}`.trim()}
       >
-        <div className="podio-board-inner" style={boardStyle}>
+        <div className="podium-board-inner" style={boardStyle}>
           <ArcadeScore entries={entries} highlightChampion />
         </div>
       </RetroStage>

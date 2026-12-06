@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 
 export type SpriteRun = {
   x: number
@@ -7,7 +8,7 @@ export type SpriteRun = {
   fill: string
 }
 
-/** Agrupa pixels contíguos da mesma cor em cada linha para reduzir nós SVG. */
+/** Merges contiguous same-color pixels per row to reduce SVG rect nodes. */
 export function compileSpriteRuns(art: readonly string[], palette: Readonly<Record<string, string>>): SpriteRun[] {
   const runs: SpriteRun[] = []
   for (let y = 0; y < art.length; y++) {
@@ -49,6 +50,7 @@ export function PixelSprite({
   const intScale = Math.max(1, Math.round(scale))
   const runs = useMemo(() => compileSpriteRuns(art, palette), [art, palette])
 
+  const { t } = useTranslation('common')
   const decorative = title === ''
   return (
     <svg
@@ -58,7 +60,7 @@ export function PixelSprite({
       height={height * intScale}
       shapeRendering="crispEdges"
       role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : (title ?? 'Ilustração pixel art')}
+      aria-label={decorative ? undefined : (title ?? t('pixel_art_alt'))}
       aria-hidden={decorative ? true : undefined}
     >
       {runs.map((r) => (

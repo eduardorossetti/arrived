@@ -1,66 +1,66 @@
-# Chegou? — o padrão Observer
+# Chegou? — the Observer pattern
 
-Aula interativa (~22 minutos) sobre o padrão de projeto **Observer**, para a disciplina **Padrões de Projeto de Software** (Educação em Computação · PPGCC Unesp). A turma vive três jeitos de acompanhar o lançamento do console **Nébula** (visitando a loja andando pela vila, enviando spam para todos e mecanismo de assinatura), descobre os papéis do Observer com a terminologia e ilustrações do Refactoring.Guru, pesquisa desacoplamento em artigo com JCR, avalia soluções, constrói o próprio esqueleto Observer e encerra revelando o `subscribe()` real rodando na plataforma.
+An interactive lesson (~22 minutes) on the **Observer** design pattern, created for the **Software Design Patterns** course (Computing Education · PPGCC Unesp). Students experience three ways to follow the launch of the **Nebula** console (walking through the village to check the store, broadcasting spam to everyone, and using a subscription mechanism), discover the Observer roles using Refactoring.Guru terminology and illustrations, investigate decoupling in a JCR-indexed paper, evaluate solutions, build their own Observer skeleton, and finish by revealing the real `subscribe()` running on the platform itself.
 
-O professor cria a sala em `/`, projeta o telão `/host/:code` e conduz a aula pelo painel `/host/:code/controle` (com as falas **Diga:** e os controles de fase/timer). Os alunos entram pelo QR em `/s/:code`.
+The instructor creates a room at `/`, projects the main screen at `/host/:code`, and runs the lesson from the control panel at `/host/:code/controle` (with **Say:** prompts and phase/timer controls). Students join via QR code at `/s/:code`.
 
-Roteiro de condução e especificação técnica ficam em `docs/` (só local, fora do repositório).
+The facilitation script and technical specifications live in `docs/` (local only, excluded from the repository).
 
-## Desenvolvimento
+## Development
 
-Vite + React 19 + TypeScript, com pnpm; Supabase para Postgres, Auth anônimo e Realtime. Requer Node 22.12+, Docker e Supabase CLI para o banco local.
+Vite + React 19 + TypeScript, using pnpm; Supabase for Postgres, anonymous Auth, and Realtime. Requires Node 22.12+, Docker, and the Supabase CLI for the local database.
 
 ```bash
 pnpm install
 supabase start
-# Configure VITE_SUPABASE_URL (http://127.0.0.1:55421) e VITE_SUPABASE_ANON_KEY em .env.local
-# (use .env.example como referência; não sobrescreva um .env.local já configurado)
+# Configure VITE_SUPABASE_URL (http://127.0.0.1:55421) and VITE_SUPABASE_ANON_KEY in .env.local
+# (use .env.example as a reference; do not overwrite an already configured .env.local)
 supabase migration up
 pnpm run dev
 ```
 
-## Sequência da aula
+## Lesson flow
 
-Abertura (objetivos da disciplina + Nébula + QR) → nuvem de palavras (**Lembrar**) → jogo *Chegou?* em 3 rodadas + resultados + votação (**Entender**) → teoria *Por que funcionou?* → palpites e objetivo da aula → Estação 1: papéis no canal de vídeos (**Aplicar**) → Estação 2: pesquisa em Eugster et al. (2003), JCR (**Analisar**) → Estação 3: polling vs Observer (**Avaliar**) → seu esqueleto Observer + mural e revelação da plataforma (**Criar**) → pódio final → relatório individual (A4) e da turma.
+Opening (course goals + Nebula + QR) → word cloud (**Remember**) → *Chegou?* game in 3 rounds + results + vote (**Understand**) → theory *Why did it work?* → guesses and lesson objective → Station 1: roles in a video channel (**Apply**) → Station 2: research in Eugster et al. (2003), JCR (**Analyze**) → Station 3: polling vs Observer (**Evaluate**) → your Observer skeleton + gallery and platform reveal (**Create**) → final podium → individual (A4) and class reports.
 
-## Verificação
+## Verification
 
 ```bash
-pnpm run lint      # Biome (lint + formatação + imports) e tsc -b
-pnpm run format    # aplica correções automáticas do Biome
+pnpm run lint      # Biome (lint + formatting + imports) and tsc -b
+pnpm run format    # applies automatic Biome fixes
 pnpm test          # Vitest
-pnpm run build     # build de produção
-# Com o Supabase local rodando:
+pnpm run build     # production build
+# With local Supabase running:
 supabase migration up
-pnpm run smoke     # professor + 3 alunos reais contra o banco local
+pnpm run smoke     # host + 3 real students against the local database
 ```
 
-## Dar a aula com o Supabase local (sem hospedagem)
+## Teaching with local Supabase (no hosting required)
 
-O app e a API do Supabase local saem pelo mesmo endereço (proxy do Vite) e podem ser expostos por um túnel da Cloudflare:
+The app and local Supabase API share the same origin (via Vite proxy) and can be exposed through a Cloudflare tunnel:
 
 ```bash
 supabase start
 supabase migration up
 pnpm run smoke
-# .env.aula.local: VITE_SUPABASE_URL=same-origin e VITE_SUPABASE_ANON_KEY=<publishable>
-pnpm run aula                                         # build modo aula + preview na porta 4173
-cloudflared tunnel --url http://localhost:4173        # em outro terminal
+# .env.aula.local: VITE_SUPABASE_URL=same-origin and VITE_SUPABASE_ANON_KEY=<publishable>
+pnpm run aula                                         # classroom mode build + preview on port 4173
+cloudflared tunnel --url http://localhost:4173        # in another terminal
 ```
 
-Abra o host pelo endereço `trycloudflare.com` para que o QR aponte para ele.
+Open the host view via the `trycloudflare.com` URL so the QR code points to it.
 
-Plano B, se a Cloudflare recusar o túnel (erro 429 por excesso de pedidos): `ngrok http 4173` e abra o host pelo endereço `…ngrok-free.app` mostrado em *Forwarding*. No plano gratuito, cada pessoa clica uma vez em **Visit Site** na página de aviso do ngrok.
+Plan B if Cloudflare rejects the tunnel (HTTP 429 rate limit): run `ngrok http 4173` and open the host view using the `…ngrok-free.app` URL shown under *Forwarding*. On the free plan, each person clicks **Visit Site** once on ngrok's warning page.
 
-## Organização
+## Structure
 
-- `src/lib/phases.ts`: 21 fases, 10 steps, 8 timers e régua de Bloom.
-- `src/lib/content.ts`: enunciados, gabaritos, textos teóricos, revelação, referências e falas do professor (`FALAS`).
-- `src/lib/game.ts`: PRNG determinístico, catálogo de produtos, roteiros das rodadas 1–3, cálculo de tempo com pausa, métricas, pontuação do jogo e trade-off da rodada 1.
-- `src/lib/payload.ts`: leitura e normalização defensiva de todos os payloads.
-- `src/lib/encomenda.ts`: validação do formulário-andaime e geração ao vivo do esqueleto Observer.
-- `src/lib/report.ts` e `src/lib/cloud.ts`: gabaritos das estações, pontuação acumulada da aula inteira, relatórios (aluno e turma) e nuvem de palavras.
-- `src/lib/room.ts`: sessão anônima, sincronização Realtime + polling, relógio do servidor e ações de sala.
-- `src/lib/vila.ts`: mapa fixo 33×22 da Rodada 1, colisões, regra do desnível, BFS e câmera 15×10.
-- `src/host/HostView.tsx`, `src/student/StudentView.tsx`, `src/components/`: telão, painel do professor, celular do aluno, mapa retrô da Rodada 1, cartões ilustrados com imagens do Refactoring.Guru e relatórios.
-- `supabase/migrations/20261202000000_chegou.sql`: esquema único da aula (tabelas, RLS, Realtime, relógio com pausa e validação `payload_valid`).
+- `src/lib/phases.ts`: 21 phases, 10 steps, 8 timers, and Bloom's taxonomy ruler.
+- `src/lib/content.ts`: prompts, answer keys, theory copy, platform reveal, references, and instructor cues (`FALAS`).
+- `src/lib/game.ts`: deterministic PRNG, product catalog, rounds 1–3 schedules, pause-aware timing, metrics, game scoring, and round 1 trade-off.
+- `src/lib/payload.ts`: defensive parsing and normalization for all payloads.
+- `src/lib/encomenda.ts`: scaffold form validation and live Observer skeleton generation.
+- `src/lib/report.ts` and `src/lib/cloud.ts`: station answer keys, cumulative lesson scoring, student and class reports, and word cloud.
+- `src/lib/room.ts`: anonymous session, Realtime + polling sync, server clock, and room actions.
+- `src/lib/vila.ts`: fixed 33×22 Round 1 map, collisions, ledge rule, BFS, and 15×10 camera.
+- `src/host/HostView.tsx`, `src/student/StudentView.tsx`, `src/components/`: main projector screen, instructor console, student mobile view, retro Round 1 village map, illustrated cards using Refactoring.Guru artwork, and reports.
+- `supabase/migrations/`: lesson database schema (tables, RLS, Realtime, pause-aware clock, `payload_valid` validation, and client-facing error messages).

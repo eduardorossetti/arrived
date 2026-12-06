@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  COMPASS_LABELS,
   cameraOrigin,
   compassDirection,
+  compassLabel,
   DOOR,
   interactionDialog,
   isDoor,
@@ -19,16 +19,16 @@ import {
   tileAt,
   VIEW_HEIGHT,
   VIEW_WIDTH,
-  VILA_HEIGHT,
-  VILA_MAP,
-  VILA_WIDTH,
-} from './vila'
+  VILLAGE_HEIGHT,
+  VILLAGE_MAP,
+  VILLAGE_WIDTH,
+} from './village'
 
-describe('vila.ts — mapa 33×22 e regras de movimento', () => {
-  it('tem dimensões exatas 33×22 com START e DOOR válidos', () => {
-    expect(VILA_MAP).toHaveLength(VILA_HEIGHT)
-    for (const row of VILA_MAP) {
-      expect(row).toHaveLength(VILA_WIDTH)
+describe('village.ts — 33x22 map and movement rules', () => {
+  it('has exact 33x22 dimensions with valid START and DOOR tiles', () => {
+    expect(VILLAGE_MAP).toHaveLength(VILLAGE_HEIGHT)
+    for (const row of VILLAGE_MAP) {
+      expect(row).toHaveLength(VILLAGE_WIDTH)
     }
     expect(START).toEqual({ x: 5, y: 5 })
     expect(DOOR).toEqual({ x: 28, y: 19 })
@@ -38,8 +38,8 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
     expect(isDoor(START)).toBe(false)
   })
 
-  it('reconhece corretamente casas andáveis e bloqueios', () => {
-    // Andáveis: '.', ',', '=', 'f', 'b', 'D'
+  it('distinguishes walkable tiles and obstacles', () => {
+    // Walkable: '.', ',', '=', 'f', 'b', 'D'
     expect(isWalkable(3, 1)).toBe(true) // '.'
     expect(isWalkable(16, 1)).toBe(true) // ','
     expect(isWalkable(5, 5)).toBe(true) // '='
@@ -47,7 +47,7 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
     expect(isWalkable(15, 9)).toBe(true) // 'b'
     expect(isWalkable(28, 19)).toBe(true) // 'D'
 
-    // Bloqueiam: 'T', '~', 'F', 'r', 's', 'o', 'n', 'P', 'H', 'L'
+    // Blocked: 'T', '~', 'F', 'r', 's', 'o', 'n', 'P', 'H', 'L'
     expect(isWalkable(0, 0)).toBe(false) // 'T'
     expect(isWalkable(0, 9)).toBe(false) // '~'
     expect(isWalkable(2, 6)).toBe(false) // 'F'
@@ -60,13 +60,13 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
     expect(isWalkable(26, 16)).toBe(false) // 'L'
   })
 
-  it('respeita as bordas do mapa em isWalkable e nextPos', () => {
+  it('respects map boundaries in isWalkable and nextPos', () => {
     expect(isWalkable(-1, 5)).toBe(false)
     expect(isWalkable(5, -1)).toBe(false)
-    expect(isWalkable(VILA_WIDTH, 5)).toBe(false)
-    expect(isWalkable(5, VILA_HEIGHT)).toBe(false)
+    expect(isWalkable(VILLAGE_WIDTH, 5)).toBe(false)
+    expect(isWalkable(5, VILLAGE_HEIGHT)).toBe(false)
 
-    // Borda esquerda (0, 9) tentando ir para a esquerda
+    // Left edge (0, 9) trying to move left
     expect(nextPos({ x: 0, y: 9 }, 'left')).toEqual({
       pos: { x: 0, y: 9 },
       moved: false,
@@ -75,50 +75,50 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
       bumpedTile: null,
       bumpedPos: null,
     })
-    // Borda superior (5, 0) tentando subir
+    // Top edge (5, 0) trying to move up
     expect(nextPos({ x: 5, y: 0 }, 'up').moved).toBe(false)
-    // Borda direita (32, 10) tentando ir para a direita
+    // Right edge (32, 10) trying to move right
     expect(nextPos({ x: 32, y: 10 }, 'right').moved).toBe(false)
-    // Borda inferior (10, 21) tentando descer
+    // Bottom edge (10, 21) trying to move down
     expect(nextPos({ x: 10, y: 21 }, 'down').moved).toBe(false)
   })
 
-  it('bloqueia movimento contra obstáculos e informa o tile encostado', () => {
-    // Acima de START (5,5) está a casa do jogador P em (5,4)
+  it('blocks movement into obstacles and reports the bumped tile', () => {
+    // Above START (5,5) is the player house P at (5,4)
     const hitHouse = nextPos(START, 'up')
     expect(hitHouse.moved).toBe(false)
     expect(hitHouse.pos).toEqual(START)
     expect(hitHouse.bumpedTile).toBe('P')
 
-    // Ao lado da placa de cima (19,6)
+    // Next to upper sign (19,6)
     const hitSign = nextPos({ x: 18, y: 6 }, 'right')
     expect(hitSign.moved).toBe(false)
     expect(hitSign.bumpedTile).toBe('s')
     expect(hitSign.bumpedPos).toEqual({ x: 19, y: 6 })
     expect(interactionDialog(hitSign.bumpedPos!)).toEqual({
-      speaker: 'PLACA',
-      text: '↓ Ponte · Loja do bairro',
+      speaker: 'SIGN',
+      text: '↓ Bridge · Local store',
     })
 
-    // Placa de baixo (12,19)
+    // Lower sign (12,19)
     expect(interactionDialog({ x: 12, y: 19 })).toEqual({
-      speaker: 'PLACA',
-      text: '→ Loja do bairro',
+      speaker: 'SIGN',
+      text: '→ Local store',
     })
 
-    // Morador (23,5) alterna falas
+    // Villager (23,5) alternates lines
     expect(interactionDialog({ x: 23, y: 5 }, 0)).toEqual({
-      speaker: 'MORADOR',
-      text: 'Dizem que o Nébula chega hoje!',
+      speaker: 'VILLAGER',
+      text: 'Word is the Nebula arrives today!',
     })
     expect(interactionDialog({ x: 23, y: 5 }, 1)).toEqual({
-      speaker: 'MORADOR',
-      text: 'Fui na loja 3 vezes já…',
+      speaker: 'VILLAGER',
+      text: 'I already walked to the store 3 times…',
     })
   })
 
-  it('aplica a regra do desnível (_): só permite descer pulando uma casa, nunca subir nem andar ao longo', () => {
-    // (16, 13) é '_', (16, 12) acima e (16, 14) abaixo são '.'
+  it('enforces the ledge (_) rule: only jumps downward by one tile, never upward or sideways', () => {
+    // (16, 13) is '_', (16, 12) above and (16, 14) below are '.'
     expect(tileAt(16, 13)).toBe('_')
     expect(isWalkable(16, 13, 'down')).toBe(true)
     expect(isWalkable(16, 13, 'up')).toBe(false)
@@ -126,7 +126,7 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
     expect(isWalkable(16, 13, 'right')).toBe(false)
     expect(isWalkable(16, 13)).toBe(false)
 
-    // Descendo de (16, 12) pula o desnível e cai em (16, 14)
+    // Moving down from (16, 12) jumps the ledge and lands on (16, 14)
     expect(nextPos({ x: 16, y: 12 }, 'down')).toEqual({
       pos: { x: 16, y: 14 },
       moved: true,
@@ -136,30 +136,30 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
       bumpedPos: null,
     })
 
-    // Tentando subir de (16, 14) contra o desnível (16, 13): bloqueia
+    // Moving up from (16, 14) against ledge (16, 13): blocked
     const climb = nextPos({ x: 16, y: 14 }, 'up')
     expect(climb.moved).toBe(false)
     expect(climb.pos).toEqual({ x: 16, y: 14 })
     expect(climb.bumpedTile).toBe('_')
 
-    // Tentando entrar lateralmente em (16, 13) vindo da estrada (15, 13): bloqueia
+    // Entering (16, 13) sideways from road (15, 13): blocked
     const side = nextPos({ x: 15, y: 13 }, 'right')
     expect(side.moved).toBe(false)
     expect(side.pos).toEqual({ x: 15, y: 13 })
 
-    // Desnível com pedra logo abaixo: (21, 13) é '_' e (21, 14) é 'r' -> não pode pular na pedra
+    // Ledge with a rock directly below: (21, 13) is '_' and (21, 14) is 'r' -> cannot jump onto rock
     expect(tileAt(21, 13)).toBe('_')
     expect(tileAt(21, 14)).toBe('r')
     expect(isWalkable(21, 13, 'down')).toBe(false)
     expect(nextPos({ x: 21, y: 12 }, 'down').moved).toBe(false)
   })
 
-  it('BFS de START até DOOR encontra exatamente 39 passos e caminho válido', () => {
+  it('BFS from START to DOOR finds exactly 39 steps and a valid path', () => {
     const result = shortestPath(START, DOOR)
     expect(result).not.toBeNull()
     expect(result!.steps).toBe(39)
 
-    // Reproduz o caminho passo a passo e confirma chegada em DOOR
+    // Replay step by step and verify arrival at DOOR
     let cur = START
     let totalSteps = 0
     for (const dir of result!.directions) {
@@ -172,24 +172,24 @@ describe('vila.ts — mapa 33×22 e regras de movimento', () => {
     expect(totalSteps).toBe(39)
   })
 
-  it('trava a câmera 15×10 dentro das bordas do mapa', () => {
+  it('clamps the 15x10 camera within map bounds', () => {
     const atStart = cameraOrigin(START)
     expect(atStart.x).toBeGreaterThanOrEqual(0)
     expect(atStart.y).toBeGreaterThanOrEqual(0)
-    expect(atStart.x + VIEW_WIDTH).toBeLessThanOrEqual(VILA_WIDTH)
-    expect(atStart.y + VIEW_HEIGHT).toBeLessThanOrEqual(VILA_HEIGHT)
+    expect(atStart.x + VIEW_WIDTH).toBeLessThanOrEqual(VILLAGE_WIDTH)
+    expect(atStart.y + VIEW_HEIGHT).toBeLessThanOrEqual(VILLAGE_HEIGHT)
 
     const atDoor = cameraOrigin(DOOR)
-    expect(atDoor.x).toBe(VILA_WIDTH - VIEW_WIDTH)
-    expect(atDoor.y).toBe(VILA_HEIGHT - VIEW_HEIGHT)
+    expect(atDoor.x).toBe(VILLAGE_WIDTH - VIEW_WIDTH)
+    expect(atDoor.y).toBe(VILLAGE_HEIGHT - VIEW_HEIGHT)
 
     const atCorner = cameraOrigin({ x: 0, y: 0 })
     expect(atCorner).toEqual({ x: 0, y: 0 })
   })
 })
 
-describe('vila.ts — referência da loja (mini-mapa e seta)', () => {
-  it('calcula todas as 8 direções cardeais e colaterais entre duas posições', () => {
+describe('village.ts — store reference (minimap and edge arrow)', () => {
+  it('computes all 8 compass directions between two positions', () => {
     const origin = { x: 10, y: 10 }
     expect(compassDirection(origin, { x: 10, y: 2 })).toBe('N')
     expect(compassDirection(origin, { x: 18, y: 2 })).toBe('NE')
@@ -200,70 +200,71 @@ describe('vila.ts — referência da loja (mini-mapa e seta)', () => {
     expect(compassDirection(origin, { x: 2, y: 10 })).toBe('W')
     expect(compassDirection(origin, { x: 2, y: 2 })).toBe('NW')
     expect(compassDirection(origin, origin)).toBeNull()
-    expect(COMPASS_LABELS.SE).toBe('sudeste')
+    expect(compassLabel('SE')).toBe('southeast')
   })
 
-  it('calcula distância em passos pelo menor caminho (BFS) com fallback Manhattan quando inalcançável', () => {
+  it('computes step distance via shortest path (BFS) with Manhattan fallback when unreachable', () => {
     expect(stepsToTarget(START, DOOR)).toBe(39)
     expect(stepsToTarget(DOOR, DOOR)).toBe(0)
     expect(stepsToTarget({ x: 28, y: 20 }, DOOR)).toBe(1)
-    // Posição bloqueada/inalcançável por BFS (árvore em 0,0) cai para distância Manhattan
+    // Blocked/unreachable tile by BFS (tree at 0,0) falls back to Manhattan distance
     expect(stepsToTarget({ x: 0, y: 0 }, DOOR)).toBe(28 + 19)
   })
 
-  it('detecta quando a porta da loja está fora ou dentro da câmera', () => {
+  it('detects when the store door is outside or inside the camera', () => {
     expect(isTileInCamera(DOOR, cameraOrigin(START))).toBe(false)
-    // (20, 19): cam.x = 13 → viewport cobre x=[13,28], porta em x=28 ainda está fora
+    // (20, 19): cam.x = 13 → viewport covers x=[13,28], door at x=28 is still off-camera
     expect(isTileInCamera(DOOR, cameraOrigin({ x: 20, y: 19 }))).toBe(false)
-    // (21, 19): cam.x = 14 → viewport cobre x=[14,29] e y=[12,22], porta (28,19) inteira na tela
+    // (21, 19): cam.x = 14 → viewport covers x=[14,29] and y=[12,22], door (28,19) fully on screen
     expect(isTileInCamera(DOOR, cameraOrigin({ x: 21, y: 19 }))).toBe(true)
-    // (25, 14): cam.y = 9.5 → viewport termina em y=19.5, metade inferior da porta (y=19..20) fora
+    // (25, 14): cam.y = 9.5 → viewport ends at y=19.5, lower half of door (y=19..20) off-camera
     expect(isTileInCamera(DOOR, cameraOrigin({ x: 25, y: 14 }))).toBe(false)
-    // (25, 15): cam.y = 10.5 → viewport termina em y=20.5, porta inteira visível
+    // (25, 15): cam.y = 10.5 → viewport ends at y=20.5, full door visible
     expect(isTileInCamera(DOOR, cameraOrigin({ x: 25, y: 15 }))).toBe(true)
   })
 
-  it('monta shopIndicator com direção, passos e rótulo acessível no início e some perto da loja', () => {
+  it('builds shopIndicator with direction, steps, and accessible label at start and hides near store', () => {
     const atStart = shopIndicator(START)
     expect(atStart.visible).toBe(true)
     expect(atStart.direction).toBe('SE')
     expect(atStart.steps).toBe(39)
-    expect(atStart.ariaLabel).toBe('Loja a 39 passos, sudeste')
+    expect(atStart.ariaLabel).toBe('Store 39 steps away, southeast')
 
-    // Ao oeste da porta, ainda fora da câmera
+    // West of the door, still off-camera
     const westOfShop = shopIndicator({ x: 20, y: 19 })
     expect(westOfShop.visible).toBe(true)
     expect(westOfShop.direction).toBe('E')
-    expect(westOfShop.ariaLabel).toContain('leste')
+    expect(westOfShop.ariaLabel).toContain('east')
 
-    // Perto da porta, já dentro da câmera → seta some
+    // Near the door, already inside camera → arrow hides
     const nearShop = shopIndicator({ x: 22, y: 19 })
     expect(nearShop.visible).toBe(false)
 
-    // Singular para 1 passo quando alvo está fora da câmera
+    // Singular for 1 step
     const oneStepAway = shopIndicator({ x: 5, y: 5 }, { x: 5, y: 6 })
     expect(oneStepAway.steps).toBe(1)
+    expect(oneStepAway.stepsText).toBe('1 step')
     expect(shopIndicator({ x: 1, y: 1 }, { x: 2, y: 1 }).steps).toBe(1)
   })
 
-  it('mantém o mini-mapa no canto superior direito e move para o canto oposto se cobrir o herói', () => {
+  it('keeps the minimap top-right and moves to top-left when it would cover the hero', () => {
     expect(minimapCorner(START)).toBe('top-right')
     expect(minimapCorner(DOOR)).toBe('top-right')
 
-    // Câmera travada no canto superior direito do mapa e herói sob o mini-mapa
+    // Camera clamped at top-right of map and hero under the minimap
     const topRightHero = { x: 30, y: 1 }
     expect(minimapCorner(topRightHero, cameraOrigin(topRightHero))).toBe('top-left')
 
-    // Herói no canto superior esquerdo mantém mini-mapa no canto superior direito
+    // Hero at top-left keeps minimap at top-right
     const topLeftHero = { x: 1, y: 1 }
     expect(minimapCorner(topLeftHero, cameraOrigin(topLeftHero))).toBe('top-right')
 
-    // Respeita tamanho customizado do quadro do mini-mapa em tiles
+    // Respects custom minimap box size in tiles
     expect(minimapCorner({ x: 28, y: 2 }, { x: 18, y: 0 }, { cols: 5, rows: 4 })).toBe('top-left')
     expect(minimapCorner({ x: 28, y: 2 }, { x: 18, y: 0 }, { cols: 4, rows: 2 })).toBe('top-right')
   })
 
-  it('calcula escala inteira do mini-mapa (2–3 px celular, 3–4 px desktop)', () => {
+  it('computes integer minimap scale (2-3 px mobile, 3-4 px desktop)', () => {
     expect(minimapTilePx(24)).toBe(2)
     expect(minimapTilePx(32)).toBe(3)
     expect(minimapTilePx(48)).toBe(4)

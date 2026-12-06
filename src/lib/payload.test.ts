@@ -12,90 +12,90 @@ import {
   votePayload,
 } from './payload'
 
-describe('payload defensivo', () => {
-  it.each([null, undefined, 42, 'texto', [], {}])('tolera %j em todos os leitores', (value) => {
-    expect(payloadString(value, 'texto', 'fallback')).toBe('fallback')
-    expect(round1(value)).toEqual({ visitas: 0, atraso_ms: null, esgotado: false })
-    expect(round2(value)).toEqual({ inuteis: 0, atraso_ms: null, certo: false, comprou: false })
-    expect(round3(value)).toEqual({ assinou: '', atraso_ms: null })
-    expect(votePayload(value)).toEqual({ rodada: 0, justificativa: '' })
-    expect(station1(value)).toEqual({ publicadora: '', assinante: '', evento: '', subscribe: '' })
-    expect(station2(value)).toEqual({ dimensoes: [], rodada3: [], justificativa: '' })
-    expect(station3(value)).toEqual({ escolha: '', justificativa: '' })
-    expect(orderPayload(value)).toEqual({ cenario: '', publicadora: '', evento: '', assinantes: [] })
+describe('defensive payload parsing', () => {
+  it.each([null, undefined, 42, 'text', [], {}])('tolerates %j across all parsers', (value) => {
+    expect(payloadString(value, 'text', 'fallback')).toBe('fallback')
+    expect(round1(value)).toEqual({ visits: 0, delay_ms: null, sold_out: false })
+    expect(round2(value)).toEqual({ wasted: 0, delay_ms: null, correct: false, bought: false })
+    expect(round3(value)).toEqual({ subscribed: '', delay_ms: null })
+    expect(votePayload(value)).toEqual({ round: 0, justification: '' })
+    expect(station1(value)).toEqual({ publisher: '', subscriber: '', event: '', subscribe: '' })
+    expect(station2(value)).toEqual({ dimensions: [], round3: [], justification: '' })
+    expect(station3(value)).toEqual({ choice: '', justification: '' })
+    expect(orderPayload(value)).toEqual({ scenario: '', publisher: '', event: '', subscribers: [] })
   })
 
-  it('valida limites e tipos das rodadas do jogo', () => {
-    expect(round1({ visitas: 7, atraso_ms: 1450 })).toEqual({ visitas: 7, atraso_ms: 1450, esgotado: false })
-    expect(round1({ visitas: 3, atraso_ms: null, esgotado: true })).toEqual({
-      visitas: 3,
-      atraso_ms: null,
-      esgotado: true,
+  it('validates ranges and types for the game rounds', () => {
+    expect(round1({ visits: 7, delay_ms: 1450 })).toEqual({ visits: 7, delay_ms: 1450, sold_out: false })
+    expect(round1({ visits: 3, delay_ms: null, sold_out: true })).toEqual({
+      visits: 3,
+      delay_ms: null,
+      sold_out: true,
     })
-    expect(round1({ visitas: 3, atraso_ms: 500, esgotado: true })).toEqual({
-      visitas: 3,
-      atraso_ms: 500,
-      esgotado: false,
+    expect(round1({ visits: 3, delay_ms: 500, sold_out: true })).toEqual({
+      visits: 3,
+      delay_ms: 500,
+      sold_out: false,
     })
-    expect(round1({ visitas: -1, atraso_ms: 12.5 })).toEqual({ visitas: 0, atraso_ms: null, esgotado: false })
-    expect(round2({ inuteis: 5, atraso_ms: 900, certo: true })).toEqual({
-      inuteis: 5,
-      atraso_ms: 900,
-      certo: true,
-      comprou: true,
+    expect(round1({ visits: -1, delay_ms: 12.5 })).toEqual({ visits: 0, delay_ms: null, sold_out: false })
+    expect(round2({ wasted: 5, delay_ms: 900, correct: true })).toEqual({
+      wasted: 5,
+      delay_ms: 900,
+      correct: true,
+      bought: true,
     })
-    expect(round2({ inuteis: 4, atraso_ms: 900, certo: false, comprou: true })).toEqual({
-      inuteis: 4,
-      atraso_ms: null,
-      certo: false,
-      comprou: true,
+    expect(round2({ wasted: 4, delay_ms: 900, correct: false, bought: true })).toEqual({
+      wasted: 4,
+      delay_ms: null,
+      correct: false,
+      bought: true,
     })
-    expect(round3({ assinou: ' nebula ', atraso_ms: 700 })).toEqual({ assinou: 'nebula', atraso_ms: 700 })
+    expect(round3({ subscribed: ' nebula ', delay_ms: 700 })).toEqual({ subscribed: 'nebula', delay_ms: 700 })
   })
 
-  it('descarta valores fora do domínio nas estações e voto', () => {
-    expect(votePayload({ rodada: 4, justificativa: 'ok' })).toEqual({ rodada: 0, justificativa: 'ok' })
-    expect(votePayload({ rodada: 3, justificativa: 'sem spam' })).toEqual({ rodada: 3, justificativa: 'sem spam' })
+  it('discards out-of-domain values in stations and vote', () => {
+    expect(votePayload({ round: 4, justification: 'ok' })).toEqual({ round: 0, justification: 'ok' })
+    expect(votePayload({ round: 3, justification: 'no spam' })).toEqual({ round: 3, justification: 'no spam' })
     expect(
       station1({
-        publicadora: 'canal',
-        assinante: 'invalido',
-        evento: 'video_publicado',
-        subscribe: 'botao_inscrever',
+        publisher: 'channel',
+        subscriber: 'invalid',
+        event: 'video_published',
+        subscribe: 'subscribe_button',
       }),
     ).toEqual({
-      publicadora: 'canal',
-      assinante: '',
-      evento: 'video_publicado',
-      subscribe: 'botao_inscrever',
+      publisher: 'channel',
+      subscriber: '',
+      event: 'video_published',
+      subscribe: 'subscribe_button',
     })
     expect(
       station2({
-        dimensoes: ['tempo', 'espaco', 'espaco', 'inventada', 42],
-        rodada3: ['sincronizacao', 'espaco'],
-        justificativa: 'sem tempo',
+        dimensions: ['time', 'space', 'space', 'unknown', 42],
+        round3: ['synchronization', 'space'],
+        justification: 'no time decoupling',
       }),
     ).toEqual({
-      dimensoes: ['espaco', 'tempo'],
-      rodada3: ['espaco', 'sincronizacao'],
-      justificativa: 'sem tempo',
+      dimensions: ['space', 'time'],
+      round3: ['space', 'synchronization'],
+      justification: 'no time decoupling',
     })
-    expect(station3({ escolha: 'C', justificativa: 42 })).toEqual({ escolha: '', justificativa: '' })
+    expect(station3({ choice: 'C', justification: 42 })).toEqual({ choice: '', justification: '' })
   })
 
-  it('normaliza encomenda filtrando assinantes vazios e truncando ao limite', () => {
+  it('normalizes Observer model filtering empty subscribers and truncating to limit', () => {
     expect(
       orderPayload({
-        cenario: '  Alerta de chuva  ',
-        publicadora: 'Estacao',
-        evento: 'chuva_forte',
-        assinantes: [' App ', '', 123, 'Sirene', 'Painel', 'Quarto'],
+        scenario: '  Rain alert  ',
+        publisher: 'Station',
+        event: 'heavy_rain',
+        subscribers: [' App ', '', 123, 'Siren', 'Dashboard', 'Fourth'],
       }),
     ).toEqual({
-      cenario: 'Alerta de chuva',
-      publicadora: 'Estacao',
-      evento: 'chuva_forte',
-      assinantes: ['App', 'Sirene', 'Painel'],
+      scenario: 'Rain alert',
+      publisher: 'Station',
+      event: 'heavy_rain',
+      subscribers: ['App', 'Siren', 'Dashboard'],
     })
   })
 })

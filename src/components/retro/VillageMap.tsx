@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import {
   cameraOrigin,
@@ -22,14 +23,14 @@ import {
   shopIndicator,
   VIEW_HEIGHT,
   VIEW_WIDTH,
-  VILA_HEIGHT,
-  VILA_WIDTH,
-} from '../../lib/vila'
+  VILLAGE_HEIGHT,
+  VILLAGE_WIDTH,
+} from '../../lib/village'
 import { DialogBox } from './DialogBox'
 import { beep, buzz, prefersReducedMotion, unlockAudio } from './fx'
 import { PixelSprite } from './PixelSprite'
-import { HEROI_FRAMES, HEROI_PALETTE, SHOP_ARROWS, SPRITE_PALETTE } from './sprites'
-import { MAP_PIXEL_H, MAP_PIXEL_W, renderVilaCanvas, renderVilaMinimapCanvas } from './vilaTiles'
+import { HERO_FRAMES, HERO_PALETTE, SHOP_ARROWS, SPRITE_PALETTE } from './sprites'
+import { MAP_PIXEL_H, MAP_PIXEL_W, renderVillageCanvas, renderVillageMinimapCanvas } from './villageTiles'
 
 const STEP_MS = 130
 const JUMP_MS = 260
@@ -60,26 +61,27 @@ const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 
 function computeTileSize(containerWidth: number, viewportHeight: number, isWide: boolean): number {
   const mapBudgetW = isWide ? Math.max(480, containerWidth - 220) : containerWidth
-  if (mapBudgetW >= 720 && viewportHeight >= 760) return 48 // 3× (720×480)
-  if (mapBudgetW >= 480) return 32 // 2× (480×320)
-  return Math.max(16, Math.min(24, Math.floor(containerWidth / VIEW_WIDTH))) // celular 390×844 → 24px (360×240)
+  if (mapBudgetW >= 720 && viewportHeight >= 760) return 48 // 3x (720x480)
+  if (mapBudgetW >= 480) return 32 // 2x (480x320)
+  return Math.max(16, Math.min(24, Math.floor(containerWidth / VIEW_WIDTH))) // mobile 390x844 -> 24px (360x240)
 }
 
-/** Mapa completo 33×22 estático para o telão durante a Rodada 1. */
-export function VilaOverviewCanvas({ className = '' }: { className?: string }) {
+/** Static full 33x22 map for the host projector during Round 1. */
+export function VillageOverviewCanvas({ className = '' }: { className?: string }) {
+  const { t, i18n } = useTranslation('village')
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   useEffect(() => {
-    if (canvasRef.current) renderVilaCanvas(canvasRef.current, { showHeroAtStart: true })
-  }, [])
+    if (canvasRef.current) renderVillageCanvas(canvasRef.current, { showHeroAtStart: true, locale: i18n.language })
+  }, [i18n.language])
   return (
-    <div className={`vila-overview-wrap ${className}`.trim()}>
+    <div className={`village-overview-wrap ${className}`.trim()}>
       <canvas
         ref={canvasRef}
         width={MAP_PIXEL_W}
         height={MAP_PIXEL_H}
-        className="vila-overview-canvas"
+        className="village-overview-canvas"
         role="img"
-        aria-label="Mapa da vila da Rodada 1: da casa do jogador no alto à esquerda até a loja no canto inferior direito"
+        aria-label={t('overview_aria')}
       />
     </div>
   )
@@ -87,15 +89,15 @@ export function VilaOverviewCanvas({ className = '' }: { className?: string }) {
 
 export type DoorEnterResult = {
   status: 'early' | 'arrived' | 'sold_out'
-  atrasoMs: number | null
+  delayMs: number | null
 }
 
-export function VilaGame({
+export function VillageGame({
   active,
   waiting,
   paused,
   locked,
-  visitas,
+  visits,
   onDoorEnter,
   onVisitMissed,
   onPurchase,
@@ -105,16 +107,17 @@ export function VilaGame({
   waiting: boolean
   paused: boolean
   locked: boolean
-  visitas: number
-  /** Chamado no instante exato em que o jogador entra na porta D (antes do diálogo de 1,5 s). */
+  visits: number
+  /** Called at the exact instant the player steps into door D (before the 1.5 s dialog). */
   onDoorEnter: () => DoorEnterResult
-  /** Chamado após 1,5 s quando o Nébula ainda não chegou. */
+  /** Called after 1.5 s when the Nebula has not arrived yet. */
   onVisitMissed: () => void
-  /** Chamado após 1,5 s quando o Nébula já chegou. */
-  onPurchase: (atrasoMs: number) => void
-  /** Chamado após o diálogo "Esgotado! Você chegou tarde." quando o estoque já acabou. */
+  /** Called after 1.5 s when the Nebula has arrived. */
+  onPurchase: (delayMs: number) => void
+  /** Called after the "Sold out! You arrived too late." dialog when stock is already gone. */
   onSoldOut: () => void
 }) {
+  const { t, i18n } = useTranslation('village')
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const minimapCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -135,7 +138,7 @@ export function VilaGame({
   const [signDialog, setSignDialog] = useState<{ speaker: string; text: string; key: string } | null>(null)
   const [pressedDir, setPressedDir] = useState<Direction | null>(null)
 
-  // Refs mutáveis para o loop de movimento sem recriar listeners
+  // Mutable refs for the movement loop without recreating listeners
   const posRef = useRef<Pos>(START)
   const activeRef = useRef(active)
   activeRef.current = active
@@ -157,13 +160,13 @@ export function VilaGame({
   const onSoldOutRef = useRef(onSoldOut)
   onSoldOutRef.current = onSoldOut
 
-  // Renderiza o mapa estático e o mini-mapa UMA única vez
+  // Render static map and minimap once per locale (the store sign is localized)
   useEffect(() => {
-    if (canvasRef.current) renderVilaCanvas(canvasRef.current)
-    if (minimapCanvasRef.current) renderVilaMinimapCanvas(minimapCanvasRef.current)
-  }, [])
+    if (canvasRef.current) renderVillageCanvas(canvasRef.current, { locale: i18n.language })
+    if (minimapCanvasRef.current) renderVillageMinimapCanvas(minimapCanvasRef.current)
+  }, [i18n.language])
 
-  // Mede largura disponível e recalcula escala da viewport (24px celular; 2× ou 3× desktop)
+  // Measure available width and recompute viewport scale (24px mobile; 2x or 3x desktop)
   useLayoutEffect(() => {
     const update = () => {
       const w = wrapRef.current?.clientWidth || Math.min(window.innerWidth - 28, 920)
@@ -192,7 +195,7 @@ export function VilaGame({
     shopTimersRef.current = []
   }, [])
 
-  // Limpa timers ao desmontar
+  // Clean up timers on unmount
   useEffect(() => {
     return () => {
       clearStepTimer()
@@ -200,7 +203,7 @@ export function VilaGame({
     }
   }, [clearStepTimer, clearShopTimers])
 
-  // Pausa / fim de tempo congela movimento e solta teclas presas
+  // Pause / timeout freezes movement and releases held keys
   useEffect(() => {
     if (!active) {
       heldDirsRef.current = []
@@ -216,13 +219,13 @@ export function VilaGame({
     setSignDialog(null)
     setJumping(false)
 
-    const { status, atrasoMs } = onDoorEnterRef.current()
+    const { status, delayMs } = onDoorEnterRef.current()
     shopPhaseRef.current = 'checking'
     setShopPhase('checking')
 
     const t1 = setTimeout(() => {
-      if (status === 'arrived' && atrasoMs !== null) {
-        onPurchaseRef.current(atrasoMs)
+      if (status === 'arrived' && delayMs !== null) {
+        onPurchaseRef.current(delayMs)
         return
       }
       if (status === 'sold_out') {
@@ -365,7 +368,7 @@ export function VilaGame({
     if (next.length === 0) lastBumpedKeyRef.current = null
   }, [])
 
-  // Controles de teclado: setas + WASD; preventDefault sempre nas setas durante a rodada 1
+  // Keyboard controls: arrow keys + WASD; always preventDefault on arrows during Round 1
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return
@@ -398,14 +401,14 @@ export function VilaGame({
   const cam = cameraOrigin(pos)
   const viewW = VIEW_WIDTH * tileSize
   const viewH = VIEW_HEIGHT * tileSize
-  const worldW = VILA_WIDTH * tileSize
-  const worldH = VILA_HEIGHT * tileSize
-  const heroArt = HEROI_FRAMES[facing][walkFrame]
+  const worldW = VILLAGE_WIDTH * tileSize
+  const worldH = VILLAGE_HEIGHT * tileSize
+  const heroArt = HERO_FRAMES[facing][walkFrame]
   const controlsDisabled = !active || shopPhase !== 'idle'
 
   const miniPx = minimapTilePx(tileSize)
-  const miniW = VILA_WIDTH * miniPx
-  const miniH = VILA_HEIGHT * miniPx
+  const miniW = VILLAGE_WIDTH * miniPx
+  const miniH = VILLAGE_HEIGHT * miniPx
   const miniMarkerSize = Math.max(4, miniPx + 2)
   const miniCorner = minimapCorner(pos, cam, {
     cols: (miniW + 16) / tileSize + 0.5,
@@ -427,7 +430,7 @@ export function VilaGame({
   const viewportStyle = {
     width: `${viewW}px`,
     height: `${viewH}px`,
-    '--vila-mini-clear': `${miniW + 24}px`,
+    '--village-mini-clear': `${miniW + 24}px`,
   } as CSSProperties
 
   const dpadHandlers = (dir: Direction) => ({
@@ -437,7 +440,7 @@ export function VilaGame({
       try {
         e.currentTarget.setPointerCapture(e.pointerId)
       } catch {
-        /* captura opcional */
+        /* optional pointer capture */
       }
       pushDir(dir)
     },
@@ -452,33 +455,27 @@ export function VilaGame({
 
   const activeDialog =
     shopPhase === 'checking'
-      ? { speaker: 'LOJA', text: 'Deixa eu ver…', key: 'shop-check' }
+      ? { speaker: t('store_speaker'), text: t('shop_checking'), key: 'shop-check' }
       : shopPhase === 'nope'
-        ? { speaker: 'LOJA', text: 'Ainda não chegou!', key: `shop-nope-${visitas}` }
+        ? { speaker: t('store_speaker'), text: t('shop_nope'), key: `shop-nope-${visits}` }
         : shopPhase === 'sold_out'
-          ? { speaker: 'LOJA', text: 'Esgotado! Você chegou tarde.', key: 'shop-sold-out' }
+          ? { speaker: t('store_speaker'), text: t('shop_sold_out'), key: 'shop-sold-out' }
           : signDialog
 
-  const statusOverlay = waiting
-    ? 'Aguarde o professor iniciar'
-    : paused
-      ? 'Rodada pausada'
-      : locked
-        ? 'Tempo esgotado'
-        : null
+  const statusOverlay = waiting ? t('status_waiting') : paused ? t('status_paused') : locked ? t('status_locked') : null
 
   return (
-    <div className="vila-game" ref={wrapRef}>
+    <div className="village-game" ref={wrapRef}>
       <section
-        className="vila-viewport"
+        className="village-viewport"
         style={viewportStyle}
         data-pos={`${pos.x},${pos.y}`}
         data-facing={facing}
         data-shop-phase={shopPhase}
-        aria-label="Mapa da vila: caminhe até a porta da loja"
+        aria-label={t('viewport_aria')}
       >
         <div
-          className="vila-world"
+          className="village-world"
           style={{
             width: `${worldW}px`,
             height: `${worldH}px`,
@@ -490,11 +487,11 @@ export function VilaGame({
             ref={canvasRef}
             width={MAP_PIXEL_W}
             height={MAP_PIXEL_H}
-            className="vila-map-canvas"
+            className="village-map-canvas"
             style={{ width: `${worldW}px`, height: `${worldH}px` }}
           />
           <div
-            className="vila-hero-wrap"
+            className="village-hero-wrap"
             style={{
               width: `${tileSize}px`,
               height: `${tileSize}px`,
@@ -502,38 +499,38 @@ export function VilaGame({
               transition: moveMs > 0 ? `transform ${moveMs}ms linear` : 'none',
             }}
           >
-            <span className="vila-hero-shadow" aria-hidden="true" />
+            <span className="village-hero-shadow" aria-hidden="true" />
             <span
               key={jumping ? `jump-${jumpSeq}` : 'ground'}
-              className={jumping ? 'vila-hero-jumping' : 'vila-hero-body'}
+              className={jumping ? 'village-hero-jumping' : 'village-hero-body'}
             >
               <PixelSprite
                 art={heroArt}
-                palette={HEROI_PALETTE}
+                palette={HERO_PALETTE}
                 scale={2}
-                title="Jogador"
-                className="vila-hero-sprite"
+                title={t('player_title')}
+                className="village-hero-sprite"
               />
             </span>
           </div>
         </div>
 
         <div
-          className={`vila-minimap vila-minimap-${miniCorner}`}
+          className={`village-minimap village-minimap-${miniCorner}`}
           data-minimap-corner={miniCorner}
           data-minimap-scale={miniPx}
           aria-hidden="true"
         >
-          <div className="vila-minimap-map" style={{ width: `${miniW}px`, height: `${miniH}px` }}>
+          <div className="village-minimap-map" style={{ width: `${miniW}px`, height: `${miniH}px` }}>
             <canvas
               ref={minimapCanvasRef}
-              width={VILA_WIDTH}
-              height={VILA_HEIGHT}
-              className="vila-minimap-canvas"
+              width={VILLAGE_WIDTH}
+              height={VILLAGE_HEIGHT}
+              className="village-minimap-canvas"
               style={{ width: `${miniW}px`, height: `${miniH}px` }}
             />
             <span
-              className="vila-minimap-cam"
+              className="village-minimap-cam"
               style={{
                 width: `${VIEW_WIDTH * miniPx}px`,
                 height: `${VIEW_HEIGHT * miniPx}px`,
@@ -542,7 +539,7 @@ export function VilaGame({
               }}
             />
             <span
-              className="vila-minimap-door"
+              className="village-minimap-door"
               style={{
                 width: `${miniMarkerSize}px`,
                 height: `${miniMarkerSize}px`,
@@ -550,7 +547,7 @@ export function VilaGame({
               }}
             />
             <span
-              className="vila-minimap-hero"
+              className="village-minimap-hero"
               style={{
                 width: `${miniMarkerSize}px`,
                 height: `${miniMarkerSize}px`,
@@ -563,24 +560,24 @@ export function VilaGame({
 
         {indicator.visible && indicator.direction && (
           <div
-            className={`vila-shop-arrow vila-shop-arrow-${indicator.direction.toLowerCase()}`}
+            className={`village-shop-arrow village-shop-arrow-${indicator.direction.toLowerCase()}`}
             data-shop-dir={indicator.direction}
             data-shop-steps={indicator.steps}
             role="note"
             aria-label={indicator.ariaLabel}
           >
-            <span className="vila-shop-arrow-glyph" aria-hidden="true">
+            <span className="village-shop-arrow-glyph" aria-hidden="true">
               <PixelSprite
                 art={SHOP_ARROWS[indicator.direction]}
                 palette={SPRITE_PALETTE}
                 scale={arrowScale}
                 title=""
-                className="vila-shop-arrow-sprite"
+                className="village-shop-arrow-sprite"
               />
             </span>
-            <span className="vila-shop-arrow-text" aria-hidden="true">
-              <strong className="vila-shop-arrow-label">LOJA</strong>
-              <span className="vila-shop-arrow-dist">{indicator.stepsText}</span>
+            <span className="village-shop-arrow-text" aria-hidden="true">
+              <strong className="village-shop-arrow-label">{t('store_badge')}</strong>
+              <span className="village-shop-arrow-dist">{indicator.stepsText}</span>
             </span>
           </div>
         )}
@@ -591,7 +588,7 @@ export function VilaGame({
 
         {statusOverlay && shopPhase === 'idle' && (
           <div
-            className={`vila-status-banner ${miniCorner === 'top-left' ? 'vila-status-banner-right' : ''}`.trim()}
+            className={`village-status-banner ${miniCorner === 'top-left' ? 'village-status-banner-right' : ''}`.trim()}
             role="status"
           >
             {statusOverlay}
@@ -599,30 +596,33 @@ export function VilaGame({
         )}
 
         {activeDialog && (
-          <div className="vila-dialog-overlay">
+          <div className="village-dialog-overlay">
             <DialogBox
               key={activeDialog.key}
               speaker={activeDialog.speaker}
               text={activeDialog.text}
               speedMs={shopPhase === 'idle' ? 18 : 22}
-              className="vila-dialog-box"
+              className="village-dialog-box"
             />
           </div>
         )}
 
-        <div className={`vila-fade-overlay ${shopPhase === 'fading_out' ? 'vila-fade-dark' : ''}`} aria-hidden="true" />
+        <div
+          className={`village-fade-overlay ${shopPhase === 'fading_out' ? 'village-fade-dark' : ''}`}
+          aria-hidden="true"
+        />
       </section>
 
-      <div className="vila-controls">
-        <div className="vila-hud-row">
-          <p className="retro-counter-line vila-counter">Idas perdidas: {visitas}</p>
+      <div className="village-controls">
+        <div className="village-hud-row">
+          <p className="retro-counter-line village-counter">{t('wasted_trips', { visits })}</p>
         </div>
 
-        <fieldset className="vila-dpad" aria-label="Direcional para andar pela vila">
+        <fieldset className="village-dpad" aria-label={t('dpad_aria')}>
           <button
             type="button"
-            className={`vila-dpad-btn vila-dpad-up ${pressedDir === 'up' ? 'vila-dpad-active' : ''}`}
-            aria-label="Andar para cima"
+            className={`village-dpad-btn village-dpad-up ${pressedDir === 'up' ? 'village-dpad-active' : ''}`}
+            aria-label={t('walk_up')}
             disabled={controlsDisabled}
             {...dpadHandlers('up')}
           >
@@ -630,20 +630,20 @@ export function VilaGame({
           </button>
           <button
             type="button"
-            className={`vila-dpad-btn vila-dpad-left ${pressedDir === 'left' ? 'vila-dpad-active' : ''}`}
-            aria-label="Andar para a esquerda"
+            className={`village-dpad-btn village-dpad-left ${pressedDir === 'left' ? 'village-dpad-active' : ''}`}
+            aria-label={t('walk_left')}
             disabled={controlsDisabled}
             {...dpadHandlers('left')}
           >
             ◀
           </button>
-          <span className="vila-dpad-center" aria-hidden="true">
+          <span className="village-dpad-center" aria-hidden="true">
             ●
           </span>
           <button
             type="button"
-            className={`vila-dpad-btn vila-dpad-right ${pressedDir === 'right' ? 'vila-dpad-active' : ''}`}
-            aria-label="Andar para a direita"
+            className={`village-dpad-btn village-dpad-right ${pressedDir === 'right' ? 'village-dpad-active' : ''}`}
+            aria-label={t('walk_right')}
             disabled={controlsDisabled}
             {...dpadHandlers('right')}
           >
@@ -651,8 +651,8 @@ export function VilaGame({
           </button>
           <button
             type="button"
-            className={`vila-dpad-btn vila-dpad-down ${pressedDir === 'down' ? 'vila-dpad-active' : ''}`}
-            aria-label="Andar para baixo"
+            className={`village-dpad-btn village-dpad-down ${pressedDir === 'down' ? 'village-dpad-active' : ''}`}
+            aria-label={t('walk_down')}
             disabled={controlsDisabled}
             {...dpadHandlers('down')}
           >

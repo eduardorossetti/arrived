@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 
 import { isLocalOrigin } from './origin'
 
-it('reconhece endereços que só existem neste computador', () => {
+it('recognizes hostnames that only exist on this machine', () => {
   for (const host of [
     'localhost',
     'LOCALHOST',
@@ -18,7 +18,7 @@ it('reconhece endereços que só existem neste computador', () => {
   }
 })
 
-it('não avisa quando o telão está no túnel ou em outro host', () => {
+it('does not warn when the host screen is served over a tunnel or another host', () => {
   for (const host of [
     'abc-def-ghi.trycloudflare.com',
     '192.168.3.217',

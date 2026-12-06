@@ -1,29 +1,32 @@
-import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import { ABERTURA, DIAGNOSTICO, ESTACAO1, ESTACAO2, ESTACAO3, OBJETIVO, REFERENCIAS, REVELACAO } from '../lib/content'
+import { useLesson } from '../i18n/lesson'
+import { REFERENCES } from '../lib/content'
 import { DialogBox } from './retro/DialogBox'
 import { PixelSprite } from './retro/PixelSprite'
 import { RetroStage } from './retro/RetroStage'
-import { LOJA, NEBULA, SPRITE_PALETTE } from './retro/sprites'
+import { NEBULA, SPRITE_PALETTE, STORE_FRONT } from './retro/sprites'
 import { Code, Sheet } from './ui'
 
-export function AberturaLoja({ compact = false }: { compact?: boolean }) {
+export function OpeningStore({ compact = false }: { compact?: boolean }) {
+  const { t } = useTranslation()
+  const lesson = useLesson()
   const goalsContent = (
     <>
-      <h3>Objetivos da disciplina</h3>
+      <h3>{lesson.ui.courseObjectives}</h3>
       <ul>
-        {ABERTURA.objetivosDisciplina.map((obj) => (
+        {lesson.opening.courseObjectives.map((obj) => (
           <li key={obj}>{obj}</li>
         ))}
       </ul>
-      <h3 className="bloom-goals-title">Nesta aula, nível a nível</h3>
+      <h3 className="bloom-goals-title">{lesson.ui.lessonLevels}</h3>
       <ol className="bloom-goals">
-        {ABERTURA.objetivosBloom.map((o, i) => (
-          <li key={o.nivel}>
+        {lesson.opening.objectivesBloom.map((o, i) => (
+          <li key={o.level}>
             <strong>
-              {i + 1}. {o.nivel}:
+              {i + 1}. {t(`phases:bloom.${o.level}`)}:
             </strong>{' '}
-            {o.texto}
+            {o.text}
           </li>
         ))}
       </ol>
@@ -32,34 +35,39 @@ export function AberturaLoja({ compact = false }: { compact?: boolean }) {
 
   return (
     <RetroStage
-      kicker={ABERTURA.disciplina}
-      title={ABERTURA.assunto}
-      className={compact ? 'abertura-stage abertura-stage-compact' : 'abertura-stage'}
+      kicker={lesson.opening.subject}
+      title={lesson.opening.topic}
+      className={compact ? 'opening-stage opening-stage-compact' : 'opening-stage'}
     >
-      <figure className="retro-opening-scene" aria-label="Cena da loja fechada com o Console Nébula na vitrine">
+      <figure className="retro-opening-scene" aria-label={lesson.docs.openingAria}>
         <div className="retro-opening-sprites">
           <div className="retro-shop-wrap">
-            <PixelSprite art={LOJA} palette={SPRITE_PALETTE} scale={compact ? 2 : 3} title="Fachada da loja fechada" />
+            <PixelSprite
+              art={STORE_FRONT}
+              palette={SPRITE_PALETTE}
+              scale={compact ? 2 : 3}
+              title={lesson.docs.storefrontTitle}
+            />
           </div>
           <div className="retro-showcase-box">
-            <span className="retro-soon-badge">EM BREVE</span>
+            <span className="retro-soon-badge">{lesson.docs.comingSoonBadge}</span>
             <PixelSprite
               art={NEBULA}
               palette={SPRITE_PALETTE}
               scale={compact ? 2 : 3}
-              title="Console Nébula na vitrine"
+              title={lesson.docs.nebulaTitle}
             />
-            <span className="retro-showcase-name">Nébula</span>
+            <span className="retro-showcase-name">{lesson.docs.nebulaName}</span>
           </div>
         </div>
         <div className="retro-ground-strip" aria-hidden="true" />
       </figure>
-      <DialogBox speaker="LOJA" text="O Nébula chega hoje. Seja o primeiro!" className="abertura-dialog" />
-      <p className="lead abertura-relato">{ABERTURA.relato}</p>
-      <p className="abertura-chamada">{ABERTURA.chamada}</p>
+      <DialogBox speaker={lesson.docs.storeSpeaker} text={lesson.docs.storeLine} className="opening-dialog" />
+      <p className="lead opening-relato">{lesson.opening.story}</p>
+      <p className="opening-chamada">{lesson.opening.call}</p>
       {compact ? (
         <details open className="discipline-goals discipline-goals-collapsible">
-          <summary className="discipline-goals-summary">Objetivos da disciplina e desta aula (Bloom)</summary>
+          <summary className="discipline-goals-summary">{lesson.ui.courseAndLessonGoals}</summary>
           <div className="discipline-goals-body">{goalsContent}</div>
         </details>
       ) : (
@@ -89,7 +97,7 @@ export function References() {
   return (
     <footer className="source">
       <ul>
-        {REFERENCIAS.map((r) => (
+        {REFERENCES.map((r) => (
           <li key={r}>{linkifyReference(r)}</li>
         ))}
       </ul>
@@ -97,7 +105,7 @@ export function References() {
   )
 }
 
-/** Cartão claro para ilustrações do Refactoring.Guru (sempre em fundo branco, sem inversão de cores). */
+/** Light card for Refactoring.Guru illustrations (always on a white background, no color inversion). */
 export function RgFigure({
   src,
   alt,
@@ -119,14 +127,15 @@ export function RgFigure({
   )
 }
 
-/** Crédito obrigatório do Refactoring.Guru em toda tela que exibe imagens da página. */
+/** Required Refactoring.Guru credit on every screen that shows images from the page. */
 export function RgCredit({ extra, compact = false }: { extra?: string; compact?: boolean }) {
+  const lesson = useLesson()
   return (
     <footer className={`rg-credit ${compact ? 'rg-credit-compact' : ''}`.trim()}>
       <span>
-        Imagens e termos:{' '}
-        <a href={DIAGNOSTICO.credito.url} target="_blank" rel="noopener noreferrer">
-          Refactoring.Guru — refactoring.guru/pt-br/design-patterns/observer
+        {lesson.docs.rgCreditPrefix}{' '}
+        <a href={lesson.docs.rgUrl} target="_blank" rel="noopener noreferrer">
+          {lesson.docs.rgLabel}
         </a>
         {extra ? ` · ${extra}` : ''}
       </span>
@@ -134,7 +143,7 @@ export function RgCredit({ extra, compact = false }: { extra?: string; compact?:
   )
 }
 
-export function TeoriaObserver({
+export function ObserverTheory({
   mode = 'student',
   frame = 0,
   onToggleFrame,
@@ -143,7 +152,8 @@ export function TeoriaObserver({
   frame?: 0 | 1
   onToggleFrame?: () => void
 }) {
-  const gamma = DIAGNOSTICO.fonteExtra
+  const lesson = useLesson()
+  const gamma = lesson.diagnosis.extraSource
   const sheetClass =
     mode === 'host'
       ? 'theory-sheet theory-host-sheet result-sheet'
@@ -153,10 +163,8 @@ export function TeoriaObserver({
     <Sheet className={sheetClass}>
       <div className="theory-head-bar">
         <div>
-          <p className="kicker theory-kicker">
-            {frame === 0 ? 'Quadro 1/2 · Problema e analogia' : 'Quadro 2/2 · Solução — Padrão Observer'}
-          </p>
-          <h2 className="sheet-title">{DIAGNOSTICO.titulo}</h2>
+          <p className="kicker theory-kicker">{frame === 0 ? lesson.docs.frame1Kicker : lesson.docs.frame2Kicker}</p>
+          <h2 className="sheet-title">{lesson.diagnosis.title}</h2>
         </div>
         {mode === 'host' && onToggleFrame && (
           <button
@@ -164,7 +172,7 @@ export function TeoriaObserver({
             className={frame === 0 ? 'primary rg-frame-btn' : 'ghost rg-frame-btn'}
             onClick={onToggleFrame}
           >
-            {frame === 0 ? 'Próximo quadro →' : '← Quadro anterior'}
+            {frame === 0 ? lesson.docs.nextFrame : lesson.docs.prevFrame}
           </button>
         )}
       </div>
@@ -175,32 +183,32 @@ export function TeoriaObserver({
             <div className="theory-two-figs">
               <RgFigure
                 src="/img/refactoring-guru/problema-visitar-loja.png"
-                alt="Ilustração do cliente indo e voltando várias vezes à loja enquanto a placa anuncia o produto para logo"
-                caption="Rodada 1 — visitando a loja: viagens inúteis"
+                alt={lesson.docs.altR1}
+                caption={lesson.docs.capR1}
                 className="rg-card-fill"
               />
               <RgFigure
                 src="/img/refactoring-guru/problema-spam.png"
-                alt="Ilustração da loja enviando e-mails para todas as casas; a maioria responde QUE?! e só um cliente comemora OBA!"
-                caption="Rodada 2 — enviando spam: avisos para quem não quer"
+                alt={lesson.docs.altR2}
+                caption={lesson.docs.capR2}
                 className="rg-card-fill"
               />
             </div>
           </div>
           <div className="theory-bridge-col">
             <div className="theory-rounds-stack">
-              {DIAGNOSTICO.rodadas.map((c) => (
-                <article key={c.rodada} className="concept theory-round-compact">
-                  <small>{c.rodada}</small>
-                  <h3>{c.nome}</h3>
-                  <p>{c.texto}</p>
+              {lesson.diagnosis.rounds.map((c) => (
+                <article key={c.round} className="concept theory-round-compact">
+                  <small>{c.round}</small>
+                  <h3>{c.name}</h3>
+                  <p>{c.text}</p>
                 </article>
               ))}
             </div>
             <RgFigure
               src="/img/refactoring-guru/analogia-comic.png"
-              alt="Analogia de assinaturas de revistas e jornais: o cliente assina no notebook e o entregador entrega apenas na casa assinante"
-              caption="Assinaturas de revistas e jornais"
+              alt={lesson.docs.altAnalogy}
+              caption={lesson.docs.capAnalogy}
               className="rg-card-analogy"
             />
           </div>
@@ -208,18 +216,18 @@ export function TeoriaObserver({
       ) : (
         <div className="theory-frame-solution">
           <blockquote className="answer-key rg-quote">
-            <p>{DIAGNOSTICO.proposito}</p>
+            <p>{lesson.diagnosis.purpose}</p>
           </blockquote>
           <div className="theory-solution-grid">
             <div className="theory-solution-left">
               <RgFigure
                 src="/img/refactoring-guru/solucao-assinatura.png"
-                alt="Diagrama do mecanismo de assinatura: assinantes pedem inscrição à publicadora que mantém subscribers[], addSubscriber e removeSubscriber"
-                caption="Mecanismo de assinatura: a publicadora guarda a lista de assinantes e oferece métodos para adicionar e remover"
+                alt={lesson.docs.altMechanism}
+                caption={lesson.docs.capMechanism}
                 className="rg-card-sub"
               />
               <ul className="theory-mech-list">
-                {DIAGNOSTICO.mecanismo.map((item) => (
+                {lesson.diagnosis.mechanism.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
@@ -227,8 +235,8 @@ export function TeoriaObserver({
             <div className="theory-solution-right">
               <RgFigure
                 src="/img/refactoring-guru/solucao-notificacao.png"
-                alt="Diagrama da notificação: a publicadora executa notifySubscribers() e chama update() em cada assinante da lista"
-                caption="Notificação: no evento, a publicadora chama atualizar (update) em cada assinante"
+                alt={lesson.docs.altNotify}
+                caption={lesson.docs.capNotify}
                 className="rg-card-fill"
               />
             </div>
@@ -241,24 +249,25 @@ export function TeoriaObserver({
   )
 }
 
-export function ObjetivoRevelado() {
+export function ObjectiveReveal() {
+  const lesson = useLesson()
   return (
-    <Sheet kicker="Objetivo" title={OBJETIVO.titulo} className="objetivo-sheet result-sheet">
+    <Sheet kicker={lesson.docs.objectiveKicker} title={lesson.objective.title} className="objective-sheet result-sheet">
       <div className="objective-hero">
         <div className="answer-key objective-main-key">
-          <p>{OBJETIVO.aula}</p>
+          <p>{lesson.objective.lesson}</p>
         </div>
         <RgFigure
           src="/img/refactoring-guru/observer.png"
-          alt="Ilustração de abertura do padrão Observer: uma publicadora no palco cercada por assinantes observando com binóculos"
-          caption="Observer: publicadora e assinantes"
+          alt={lesson.docs.altObserver}
+          caption={lesson.docs.capObserver}
           className="rg-card-objective"
         />
       </div>
       <div className="discipline-goals">
-        <h3>Objetivos da disciplina ({ABERTURA.disciplina})</h3>
+        <h3>{lesson.docs.courseObjectivesHeading(lesson.opening.subject)}</h3>
         <ul>
-          {OBJETIVO.disciplina.map((item) => (
+          {lesson.opening.courseObjectives.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
@@ -269,18 +278,19 @@ export function ObjetivoRevelado() {
 }
 
 export function PaperCard({ compact = false }: { compact?: boolean }) {
-  const a = ESTACAO2.artigo
+  const lesson = useLesson()
+  const a = lesson.station2.paper
   return (
     <div className={`paper-card${compact ? ' paper-card-compact' : ''}`}>
-      <p className="paper-fonte-rotulo">{a.fonteRotulo}</p>
-      <p className="paper-cite">{a.citacao}</p>
+      <p className="paper-source-label">{a.sourceLabel}</p>
+      <p className="paper-cite">{a.citation}</p>
       <p className="paper-primary-link">
         <a className="paper-pdf-btn" href={a.pdfUrl} target="_blank" rel="noopener noreferrer">
-          {a.pdfRotulo} ↗
+          {a.pdfLabel} ↗
         </a>
       </p>
       <p className="paper-links hint">
-        Referência (DOI):{' '}
+        {lesson.docs.doiLabel}{' '}
         <a href={a.doiUrl} target="_blank" rel="noopener noreferrer">
           {a.doiUrl}
         </a>
@@ -289,96 +299,50 @@ export function PaperCard({ compact = false }: { compact?: boolean }) {
   )
 }
 
-type ExcerptPair = { original: string; traducao: string }
-
-function isDecouplingParagraph(original: string) {
-  return (
-    original.startsWith('— Space decoupling') ||
-    original.startsWith('— Time decoupling') ||
-    original.startsWith('— Synchronization decoupling')
-  )
-}
-
-function ExcerptPairBlock({
-  pair,
-  compact = false,
-  highlight = false,
-  translated = false,
-}: {
-  pair: ExcerptPair
-  compact?: boolean
-  highlight?: boolean
-  translated?: boolean
-}) {
-  const classes = [
-    'article-excerpt-item',
-    compact ? 'article-excerpt-item-compact' : '',
-    highlight ? 'article-excerpt-item-highlight' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return (
-    <div className={classes}>
-      {translated ? (
-        <p className="article-excerpt-traducao" lang="pt-BR">
-          {pair.traducao}
-        </p>
-      ) : (
-        <p className="article-excerpt-text" lang="en">
-          {pair.original}
-        </p>
-      )}
-    </div>
-  )
-}
-
 export function ArticleExcerpt({ compact = false }: { compact?: boolean }) {
-  const t = ESTACAO2.trecho
-  const [translated, setTranslated] = useState(false)
+  const { i18n } = useTranslation()
+  const lesson = useLesson()
+  const excerpt = lesson.station2.excerpt
   return (
     <aside className={`article-excerpt${compact ? ' article-excerpt-compact' : ''}`}>
       <div className="article-excerpt-head">
-        <h3 className="article-excerpt-title">Seção 2 do artigo (na íntegra)</h3>
-        <button
-          type="button"
-          className="ghost article-excerpt-toggle"
-          aria-pressed={translated}
-          onClick={() => setTranslated((v) => !v)}
-        >
-          {translated ? 'Ver original (inglês)' : 'Traduzir para português'}
-        </button>
+        <h3 className="article-excerpt-title">{excerpt.local}</h3>
       </div>
-      <p className="article-excerpt-local hint">
-        {t.local}
-        {translated ? ' · tradução livre' : ''}
-      </p>
       <div className="article-excerpt-body">
-        {t.paragrafos.map((item) => (
-          <ExcerptPairBlock
-            key={item.original.slice(0, 48)}
-            pair={item}
-            compact={compact}
-            highlight={isDecouplingParagraph(item.original)}
-            translated={translated}
-          />
-        ))}
+        {excerpt.paragraphs.map(({ text: paragraph, highlight }) => {
+          const classes = [
+            'article-excerpt-item',
+            compact ? 'article-excerpt-item-compact' : '',
+            highlight ? 'article-excerpt-item-highlight' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+          return (
+            <div key={paragraph.slice(0, 48)} className={classes}>
+              <p className="article-excerpt-text" lang={i18n.language}>
+                {paragraph}
+              </p>
+            </div>
+          )
+        })}
       </div>
     </aside>
   )
 }
 
 export function StationPrompt({ id, host = false }: { id: 'e1' | 'e2' | 'e3'; host?: boolean }) {
+  const lesson = useLesson()
   if (id === 'e1') {
     return (
       <>
-        <p className="lead">{ESTACAO1.enunciado}</p>
+        <p className="lead">{lesson.station1.prompt}</p>
         {host && (
           <div className="cards2 e1-prompt-grid">
-            {ESTACAO1.perguntas.map((q, i) => (
+            {lesson.station1.questions.map((q, i) => (
               <article key={q.id} className="concept">
-                <small>Papel {i + 1}</small>
-                <h3>{q.rotulo}</h3>
-                <p className="hint">{q.opcoes.map((o) => o.texto).join(' · ')}</p>
+                <small>{lesson.ui.roleN(i + 1)}</small>
+                <h3>{q.label}</h3>
+                <p className="hint">{q.options.map((o) => o.text).join(' · ')}</p>
               </article>
             ))}
           </div>
@@ -390,14 +354,14 @@ export function StationPrompt({ id, host = false }: { id: 'e1' | 'e2' | 'e3'; ho
     return (
       <div className={`e2-prompt${host ? ' e2-prompt-host' : ''}`}>
         <PaperCard compact={host} />
-        <p className="lead">{ESTACAO2.enunciado}</p>
+        <p className="lead">{lesson.station2.prompt}</p>
         <ArticleExcerpt compact={host} />
         {host && (
           <div className="cards2 e2-host-questions">
             <article className="concept">
-              <h3>{ESTACAO2.pergunta}</h3>
-              <p className="hint">{ESTACAO2.opcoes.map((o) => o.nome).join(' · ')}</p>
-              <p className="hint">Marque as opções; justificativa opcional.</p>
+              <h3>{lesson.station2.question}</h3>
+              <p className="hint">{lesson.station2.options.map((o) => o.name).join(' · ')}</p>
+              <p className="hint">{lesson.station2.hostHint}</p>
             </article>
           </div>
         )}
@@ -407,45 +371,46 @@ export function StationPrompt({ id, host = false }: { id: 'e1' | 'e2' | 'e3'; ho
   if (host) {
     return (
       <>
-        <p className="lead e3-host-lead">{ESTACAO3.enunciado}</p>
+        <p className="lead e3-host-lead">{lesson.station3.prompt}</p>
         <div className="cards2 e3-host-cards">
-          {ESTACAO3.ordens.map((o) => (
+          {lesson.station3.proposals.map((o) => (
             <article key={o.id} className="e3-host-card">
-              <h3>{o.titulo}</h3>
-              <pre className="code e3-host-code">{o.codigo}</pre>
+              <h3>{o.title}</h3>
+              <pre className="code e3-host-code">{o.code}</pre>
             </article>
           ))}
         </div>
-        <p className="e3-host-question">{ESTACAO3.pergunta}</p>
+        <p className="e3-host-question">{lesson.station3.question}</p>
       </>
     )
   }
   return (
     <>
-      <p className="lead">{ESTACAO3.enunciado}</p>
+      <p className="lead">{lesson.station3.prompt}</p>
       <div className="cards2 e3-cards">
-        {ESTACAO3.ordens.map((o) => (
+        {lesson.station3.proposals.map((o) => (
           <article key={o.id} className="e3-card">
-            <h3>{o.titulo}</h3>
-            <Code>{o.codigo}</Code>
+            <h3>{o.title}</h3>
+            <Code>{o.code}</Code>
           </article>
         ))}
       </div>
-      <p>{ESTACAO3.pergunta}</p>
+      <p>{lesson.station3.question}</p>
     </>
   )
 }
 
 export function PlatformReveal() {
+  const lesson = useLesson()
   return (
-    <Sheet kicker={REVELACAO.kicker} title={REVELACAO.titulo} className="reveal-sheet">
-      <p className="lead">{REVELACAO.frase}</p>
-      <Code big>{REVELACAO.codigo}</Code>
+    <Sheet kicker={lesson.reveal.kicker} title={lesson.reveal.title} className="reveal-sheet">
+      <p className="lead">{lesson.reveal.line}</p>
+      <Code big>{lesson.reveal.code}</Code>
       <div className="cards3 reveal-roles">
-        {REVELACAO.papeis.map((p) => (
-          <article key={p.papel} className="concept">
-            <h3>{p.papel}</h3>
-            <p>{p.valor}</p>
+        {lesson.reveal.roles.map((p) => (
+          <article key={p.role} className="concept">
+            <h3>{p.role}</h3>
+            <p>{p.value}</p>
           </article>
         ))}
       </div>
@@ -453,24 +418,25 @@ export function PlatformReveal() {
   )
 }
 
-export function E2Explicacao() {
+export function E2Explanation() {
+  const lesson = useLesson()
   return (
-    <div className="e2-explicacao">
-      <p className="e2-explicacao-intro">{ESTACAO2.explicacao}</p>
-      <ul className="e2-explicacao-list">
-        {ESTACAO2.explicacaoItens.map((item) => (
-          <li key={item.nome} className={item.garantido ? 'e2-exp-ok' : 'e2-exp-no'}>
+    <div className="e2-explanation">
+      <p className="e2-explanation-intro">{lesson.station2.explanation}</p>
+      <ul className="e2-explanation-list">
+        {lesson.station2.explanationItems.map((item) => (
+          <li key={item.name} className={item.guaranteed ? 'e2-exp-ok' : 'e2-exp-no'}>
             <span className="e2-exp-mark" aria-hidden="true">
-              {item.garantido ? '✔' : '✘'}
+              {item.guaranteed ? '✔' : '✘'}
             </span>
             <span>
-              <b>{item.nome}:</b> {item.definicao} <b>{item.rodada3.slice(0, item.rodada3.indexOf(':') + 1)}</b>
-              {item.rodada3.slice(item.rodada3.indexOf(':') + 1)}
+              <b>{item.name}:</b> {item.definition} <b>{item.round3.slice(0, item.round3.indexOf(':') + 1)}</b>
+              {item.round3.slice(item.round3.indexOf(':') + 1)}
             </span>
           </li>
         ))}
       </ul>
-      <p className="e2-explicacao-nota">{ESTACAO2.explicacaoNota}</p>
+      <p className="e2-explanation-note">{lesson.station2.explanationNote}</p>
     </div>
   )
 }

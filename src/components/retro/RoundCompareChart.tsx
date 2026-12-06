@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 import { formatAvg, formatDelay } from '../../lib/game'
 
 type MetricBar = {
@@ -33,50 +35,51 @@ function PixelMetricCard({ title, bars, footnote }: { title: string; bars: reado
 }
 
 export function RoundCompareChart({
-  visitas,
-  inuteis,
-  atrasoMs,
+  visits,
+  wasted,
+  delayMs,
   r2Errors,
   r3Bought,
   r3Total,
   compact = false,
 }: {
-  visitas: { r1: number | null; r2: number; r3: number }
-  inuteis: { r1: number; r2: number | null; r3: number | null }
-  atrasoMs: { r1: number | null; r2: number | null; r3: number | null }
+  visits: { r1: number | null; r2: number; r3: number }
+  wasted: { r1: number; r2: number | null; r3: number | null }
+  delayMs: { r1: number | null; r2: number | null; r3: number | null }
   r2Errors: number
   r3Bought: number
   r3Total: number
   compact?: boolean
 }) {
+  const { t } = useTranslation('panels')
   return (
     <div className={compact ? 'cards3 retro-chart-grid retro-chart-compact' : 'cards3 retro-chart-grid'}>
       <PixelMetricCard
-        title="Visitas perdidas"
+        title={t('chart_wasted_visits')}
         bars={[
-          { round: 'R1', tone: 'r1', value: visitas.r1, label: formatAvg(visitas.r1) },
-          { round: 'R2', tone: 'r2', value: visitas.r2, label: String(visitas.r2) },
-          { round: 'R3', tone: 'r3', value: visitas.r3, label: String(visitas.r3) },
+          { round: 'R1', tone: 'r1', value: visits.r1, label: formatAvg(visits.r1) },
+          { round: 'R2', tone: 'r2', value: visits.r2, label: String(visits.r2) },
+          { round: 'R3', tone: 'r3', value: visits.r3, label: String(visits.r3) },
         ]}
-        footnote="Média por cliente · R1 sofre com consultas"
+        footnote={t('chart_wasted_visits_foot')}
       />
       <PixelMetricCard
-        title="Avisos inúteis"
+        title={t('chart_useless_alerts')}
         bars={[
-          { round: 'R1', tone: 'r1', value: inuteis.r1, label: String(inuteis.r1) },
-          { round: 'R2', tone: 'r2', value: inuteis.r2, label: formatAvg(inuteis.r2) },
-          { round: 'R3', tone: 'r3', value: inuteis.r3, label: formatAvg(inuteis.r3) },
+          { round: 'R1', tone: 'r1', value: wasted.r1, label: String(wasted.r1) },
+          { round: 'R2', tone: 'r2', value: wasted.r2, label: formatAvg(wasted.r2) },
+          { round: 'R3', tone: 'r3', value: wasted.r3, label: formatAvg(wasted.r3) },
         ]}
-        footnote={`Erros na R2: ${r2Errors} · R3 filtra o ruído`}
+        footnote={t('chart_useless_alerts_foot', { errors: r2Errors })}
       />
       <PixelMetricCard
-        title="Tempo até comprar"
+        title={t('chart_time_to_buy')}
         bars={[
-          { round: 'R1', tone: 'r1', value: atrasoMs.r1, label: formatDelay(atrasoMs.r1) },
-          { round: 'R2', tone: 'r2', value: atrasoMs.r2, label: formatDelay(atrasoMs.r2) },
-          { round: 'R3', tone: 'r3', value: atrasoMs.r3, label: formatDelay(atrasoMs.r3) },
+          { round: 'R1', tone: 'r1', value: delayMs.r1, label: formatDelay(delayMs.r1) },
+          { round: 'R2', tone: 'r2', value: delayMs.r2, label: formatDelay(delayMs.r2) },
+          { round: 'R3', tone: 'r3', value: delayMs.r3, label: formatDelay(delayMs.r3) },
         ]}
-        footnote={`Compraram na R3: ${r3Bought}/${r3Total}`}
+        footnote={t('chart_time_to_buy_foot', { bought: r3Bought, total: r3Total })}
       />
     </div>
   )

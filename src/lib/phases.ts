@@ -1,60 +1,59 @@
 import { BLOOM_LEVELS } from './content'
 
-type Step = 'palavra' | 'r1' | 'r2' | 'r3' | 'voto' | 'palpite' | 'e1' | 'e2' | 'e3' | 'encomenda'
+type Step = 'word' | 'r1' | 'r2' | 'r3' | 'vote' | 'guess' | 'e1' | 'e2' | 'e3' | 'order'
 
 export type PhaseId =
-  | 'abertura'
-  | 'palavra'
+  | 'opening'
+  | 'word'
   | 'r1'
-  | 'r1_resultado'
+  | 'r1_result'
   | 'r2'
-  | 'r2_resultado'
+  | 'r2_result'
   | 'r3'
-  | 'r3_resultado'
-  | 'diagnostico'
-  | 'palpite'
-  | 'objetivo'
+  | 'r3_result'
+  | 'diagnosis'
+  | 'guess'
+  | 'objective'
   | 'e1'
-  | 'e1_resultado'
+  | 'e1_result'
   | 'e2'
-  | 'e2_resultado'
+  | 'e2_result'
   | 'e3'
-  | 'e3_resultado'
-  | 'encomenda'
-  | 'mural'
-  | 'podio'
-  | 'relatorio'
+  | 'e3_result'
+  | 'order'
+  | 'fair'
+  | 'podium'
+  | 'report'
 
 export type Phase = {
   id: PhaseId
-  titulo: string
   bloom?: (typeof BLOOM_LEVELS)[number]
   timer?: number
   step?: Step
 }
 
 export const PHASES: Phase[] = [
-  { id: 'abertura', titulo: 'O Nébula chega hoje' },
-  { id: 'palavra', titulo: 'Uma palavra', bloom: 'Lembrar', timer: 30, step: 'palavra' },
-  { id: 'r1', titulo: 'Rodada 1 — Ir à loja', bloom: 'Entender', timer: 60, step: 'r1' },
-  { id: 'r1_resultado', titulo: 'Resultado — Rodada 1', bloom: 'Entender' },
-  { id: 'r2', titulo: 'Rodada 2 — A loja avisa todo mundo', bloom: 'Entender', timer: 40, step: 'r2' },
-  { id: 'r2_resultado', titulo: 'Resultado — Rodada 2', bloom: 'Entender' },
-  { id: 'r3', titulo: 'Rodada 3 — Assinatura', bloom: 'Entender', timer: 40, step: 'r3' },
-  { id: 'r3_resultado', titulo: 'Resultado e decisão', bloom: 'Entender', step: 'voto' },
-  { id: 'diagnostico', titulo: 'Por que funcionou?' },
-  { id: 'palpite', titulo: 'Palpites sobre a aula', step: 'palpite' },
-  { id: 'objetivo', titulo: 'Palpites e objetivo' },
-  { id: 'e1', titulo: 'Estação 1 — Papéis', bloom: 'Aplicar', timer: 60, step: 'e1' },
-  { id: 'e1_resultado', titulo: 'Resultado — Estação 1', bloom: 'Aplicar' },
-  { id: 'e2', titulo: 'Estação 2 — Pesquisa (JCR)', bloom: 'Analisar', timer: 120, step: 'e2' },
-  { id: 'e2_resultado', titulo: 'Resultado — Estação 2', bloom: 'Analisar' },
-  { id: 'e3', titulo: 'Estação 3 — Avaliar', bloom: 'Avaliar', timer: 60, step: 'e3' },
-  { id: 'e3_resultado', titulo: 'Resultado — Estação 3', bloom: 'Avaliar' },
-  { id: 'encomenda', titulo: 'Seu Observer', bloom: 'Criar', timer: 120, step: 'encomenda' },
-  { id: 'mural', titulo: 'Feira e revelação', bloom: 'Criar' },
-  { id: 'podio', titulo: 'Pódio final' },
-  { id: 'relatorio', titulo: 'Relatório da aula' },
+  { id: 'opening' },
+  { id: 'word', bloom: 'Remember', timer: 30, step: 'word' },
+  { id: 'r1', bloom: 'Understand', timer: 60, step: 'r1' },
+  { id: 'r1_result', bloom: 'Understand' },
+  { id: 'r2', bloom: 'Understand', timer: 40, step: 'r2' },
+  { id: 'r2_result', bloom: 'Understand' },
+  { id: 'r3', bloom: 'Understand', timer: 40, step: 'r3' },
+  { id: 'r3_result', bloom: 'Understand', step: 'vote' },
+  { id: 'diagnosis' },
+  { id: 'guess', step: 'guess' },
+  { id: 'objective' },
+  { id: 'e1', bloom: 'Apply', timer: 60, step: 'e1' },
+  { id: 'e1_result', bloom: 'Apply' },
+  { id: 'e2', bloom: 'Analyze', timer: 120, step: 'e2' },
+  { id: 'e2_result', bloom: 'Analyze' },
+  { id: 'e3', bloom: 'Evaluate', timer: 60, step: 'e3' },
+  { id: 'e3_result', bloom: 'Evaluate' },
+  { id: 'order', bloom: 'Create', timer: 120, step: 'order' },
+  { id: 'fair', bloom: 'Create' },
+  { id: 'podium' },
+  { id: 'report' },
 ]
 
 export const phaseIndex = (id: string) =>
@@ -73,7 +72,7 @@ export function bloomProgress(id: string) {
   return BLOOM_LEVELS.map((level, i) => ({
     level,
     state:
-      id === 'relatorio'
+      id === 'report'
         ? 'done'
         : i === current
           ? 'current'

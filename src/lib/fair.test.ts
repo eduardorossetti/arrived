@@ -3,38 +3,38 @@ import { describe, expect, it } from 'vitest'
 import {
   countSubscriberTotals,
   deliveriesForEvent,
-  type FeiraEvent,
-  type FeiraPublisher,
-  type FeiraSubscription,
-  feiraPanelStats,
-  feiraStatsForStudent,
+  type FairEvent,
+  type FairPublisher,
+  type FairSubscription,
+  fairPanelStats,
+  fairStatsForStudent,
   filterInboxEvents,
-  layoutFeiraNodes,
-} from './feira'
+  layoutFairNodes,
+} from './fair'
 
-const sub = (subscriber_id: string, publisher_id: string): FeiraSubscription => ({
+const sub = (subscriber_id: string, publisher_id: string): FairSubscription => ({
   room_code: 'ABCD',
   subscriber_id,
   publisher_id,
   created_at: '2026-01-01T00:00:00Z',
 })
 
-const ev = (id: string, publisher_id: string, evento = 'chegou'): FeiraEvent => ({
+const ev = (id: string, publisher_id: string, event = 'arrived'): FairEvent => ({
   id,
   room_code: 'ABCD',
   publisher_id,
-  evento,
+  event,
   created_at: '2026-01-01T00:00:00Z',
 })
 
-describe('layoutFeiraNodes', () => {
-  it('posiciona nós em círculo com ângulos estáveis', () => {
-    const pubs: FeiraPublisher[] = [
-      { userId: 'a', name: 'Ana', publicadora: 'Loja', evento: 'chegou', cenario: 'C1' },
-      { userId: 'b', name: 'Bia', publicadora: 'App', evento: 'aviso', cenario: 'C2' },
-      { userId: 'c', name: 'Caio', publicadora: 'Sensor', evento: 'alerta', cenario: 'C3' },
+describe('layoutFairNodes', () => {
+  it('places nodes on a circle with stable angles', () => {
+    const pubs: FairPublisher[] = [
+      { userId: 'a', name: 'Ana', publisher: 'Store', event: 'arrived', scenario: 'C1' },
+      { userId: 'b', name: 'Bia', publisher: 'App', event: 'notified', scenario: 'C2' },
+      { userId: 'c', name: 'Caio', publisher: 'Sensor', event: 'triggered', scenario: 'C3' },
     ]
-    const nodes = layoutFeiraNodes(pubs, { cx: 100, cy: 100, radius: 50 })
+    const nodes = layoutFairNodes(pubs, { cx: 100, cy: 100, radius: 50 })
     expect(nodes).toHaveLength(3)
     expect(nodes.map((n) => n.userId)).toEqual(['a', 'b', 'c'])
     for (const n of nodes) {
@@ -42,14 +42,14 @@ describe('layoutFeiraNodes', () => {
       const dy = n.y - 100
       expect(Math.hypot(dx, dy)).toBeCloseTo(50, 5)
     }
-    // primeiro nó no topo (−π/2)
+    // first node at the top (-pi/2)
     expect(nodes[0].x).toBeCloseTo(100, 5)
     expect(nodes[0].y).toBeCloseTo(50, 5)
   })
 
-  it('centraliza um único nó', () => {
-    const nodes = layoutFeiraNodes(
-      [{ userId: 'a', name: 'Ana', publicadora: 'Loja', evento: 'chegou', cenario: 'C1' }],
+  it('centers a single node', () => {
+    const nodes = layoutFairNodes(
+      [{ userId: 'a', name: 'Ana', publisher: 'Store', event: 'arrived', scenario: 'C1' }],
       { cx: 200, cy: 150, radius: 80 },
     )
     expect(nodes[0].x).toBe(200)
@@ -57,44 +57,44 @@ describe('layoutFeiraNodes', () => {
   })
 })
 
-describe('deliveriesForEvent e filterInboxEvents', () => {
-  it('entrega só para quem assina o publisher no momento', () => {
+describe('deliveriesForEvent and filterInboxEvents', () => {
+  it('delivers only to current subscribers of the publisher', () => {
     const subscriptions = [sub('bia', 'ana'), sub('caio', 'ana'), sub('ana', 'bia')]
     expect(deliveriesForEvent(ev('1', 'ana'), subscriptions).sort()).toEqual(['bia', 'caio'])
     expect(deliveriesForEvent(ev('2', 'bia'), subscriptions)).toEqual(['ana'])
     expect(deliveriesForEvent(ev('3', 'caio'), subscriptions)).toEqual([])
   })
 
-  it('filtra a caixa de entrada pelo estado atual das assinaturas', () => {
-    const events = [ev('1', 'ana', 'chegou'), ev('2', 'bia', 'aviso'), ev('3', 'ana', 'chegou')]
+  it('filters the inbox by current subscriptions', () => {
+    const events = [ev('1', 'ana', 'arrived'), ev('2', 'bia', 'alert'), ev('3', 'ana', 'arrived')]
     const subscribed = [sub('bia', 'ana')]
     expect(filterInboxEvents(events, 'bia', subscribed).map((e) => e.id)).toEqual(['1', '3'])
 
-    // depois de cancelar, não recebe mais (mesmo com eventos antigos ainda na lista)
+    // after unsubscribing, stops receiving (even if old events remain in the list)
     expect(filterInboxEvents(events, 'bia', [])).toEqual([])
   })
 
-  it('não inclui o próprio disparo na caixa de entrada', () => {
+  it('excludes own triggers from the inbox', () => {
     const events = [ev('1', 'ana')]
     expect(filterInboxEvents(events, 'ana', [sub('ana', 'ana')])).toEqual([])
   })
 })
 
-describe('feiraPanelStats e contadores', () => {
-  it('conta assinaturas, disparos, notificações entregues e spam 0', () => {
+describe('fairPanelStats and counters', () => {
+  it('counts subscriptions, triggers, delivered notifications, and 0 spam', () => {
     const subscriptions = [sub('bia', 'ana'), sub('caio', 'ana'), sub('ana', 'bia')]
     const events = [ev('1', 'ana'), ev('2', 'ana'), ev('3', 'bia')]
-    expect(feiraPanelStats(subscriptions, events)).toMatchObject({
-      assinaturas: 3,
-      disparos: 3,
-      notificacoes: 5, // ana×2 → 2 cada = 4; bia×1 → 1
+    expect(fairPanelStats(subscriptions, events)).toMatchObject({
+      subscriptions: 3,
+      triggers: 3,
+      notifications: 5, // ana x 2 -> 2 each = 4; bia x 1 -> 1
       spam: 0,
     })
     expect(countSubscriberTotals(subscriptions).get('ana')).toBe(2)
     expect(countSubscriberTotals(subscriptions).get('bia')).toBe(1)
   })
 
-  it('lista os 5 últimos disparos em ordem cronológica decrescente', () => {
+  it('lists the 5 most recent triggers in reverse chronological order', () => {
     const events = [
       { ...ev('1', 'ana'), created_at: '2026-01-01T00:00:01Z' },
       { ...ev('2', 'bia'), created_at: '2026-01-01T00:00:05Z' },
@@ -103,19 +103,19 @@ describe('feiraPanelStats e contadores', () => {
       { ...ev('5', 'bia'), created_at: '2026-01-01T00:00:07Z' },
       { ...ev('6', 'caio'), created_at: '2026-01-01T00:00:06Z' },
     ]
-    const recent = feiraPanelStats([sub('bia', 'ana')], events).ultimos
+    const recent = fairPanelStats([sub('bia', 'ana')], events).recent
     expect(recent.map((e) => e.id)).toEqual(['4', '5', '6', '2', '3'])
   })
 })
 
-describe('feiraStatsForStudent', () => {
-  it('resume assinou / disparou / recebeu para o relatório', () => {
+describe('fairStatsForStudent', () => {
+  it('summarizes subscribed / triggered / received counts for the report', () => {
     const subscriptions = [sub('ana', 'bia'), sub('ana', 'caio'), sub('bia', 'ana')]
     const events = [ev('1', 'ana'), ev('2', 'bia'), ev('3', 'caio'), ev('4', 'bia')]
-    expect(feiraStatsForStudent('ana', subscriptions, events)).toEqual({
-      assinou: 2,
-      disparou: 1,
-      recebeu: 3,
+    expect(fairStatsForStudent('ana', subscriptions, events)).toEqual({
+      subscribed: 2,
+      triggered: 1,
+      received: 3,
     })
   })
 })

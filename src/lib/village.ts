@@ -1,4 +1,6 @@
-// Mapa fixo da vila da Rodada 1 (33×22 casas) e funções puras de navegação, câmera e interações.
+// Fixed Round 1 village map (33x22 tiles) and pure navigation, camera, and interaction helpers.
+
+import i18n from '../i18n'
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
 
@@ -11,13 +13,13 @@ export type StepResult = {
   pos: Pos
   moved: boolean
   jumped: boolean
-  /** Número de casas percorridas (1 em passo normal, 2 ao pular um desnível `_`, 0 se bloqueado). */
+  /** Number of tiles traversed (1 for a normal step, 2 when jumping down a ledge `_`, 0 if blocked). */
   steps: number
   bumpedTile: string | null
   bumpedPos: Pos | null
 }
 
-export const VILA_MAP: readonly string[] = [
+export const VILLAGE_MAP: readonly string[] = [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
   'TTT.f..f..TTT...,,,,,..TTTTTTTTTT',
   'TT.PPPP....T..HHHH.,,,,,..TTTTTTT',
@@ -42,8 +44,8 @@ export const VILA_MAP: readonly string[] = [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
 ]
 
-export const VILA_WIDTH = 33
-export const VILA_HEIGHT = 22
+export const VILLAGE_WIDTH = 33
+export const VILLAGE_HEIGHT = 22
 export const VIEW_WIDTH = 15
 export const VIEW_HEIGHT = 10
 
@@ -62,19 +64,19 @@ const DIRECTIONS: readonly Direction[] = ['up', 'down', 'left', 'right']
 const FREE_WALKABLE = new Set(['.', ',', '=', 'f', 'b', 'D'])
 
 function inBounds(x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x < VILA_WIDTH && y < VILA_HEIGHT
+  return x >= 0 && y >= 0 && x < VILLAGE_WIDTH && y < VILLAGE_HEIGHT
 }
 
 export function tileAt(x: number, y: number): string | null {
   if (!inBounds(x, y)) return null
-  return VILA_MAP[y][x]
+  return VILLAGE_MAP[y][x]
 }
 
 /**
- * Informa se a casa (x, y) aceita entrada.
- * - `.`, `,`, `=`, `f`, `b`, `D`: sempre andáveis.
- * - `_` (desnível): só aceita entrada andando para baixo (`dir === 'down'`) e quando a casa de aterrissagem logo abaixo é andável.
- * - Demais símbolos (`T`, `~`, `F`, `r`, `s`, `o`, `n`, `P`, `H`, `L`) ou fora das bordas: bloqueiam.
+ * Reports whether tile (x, y) can be entered.
+ * - `.`, `,`, `=`, `f`, `b`, `D`: always walkable.
+ * - `_` (ledge): only walkable when moving downward (`dir === 'down'`) and the landing tile directly below is walkable.
+ * - Other tiles (`T`, `~`, `F`, `r`, `s`, `o`, `n`, `P`, `H`, `L`) or out-of-bounds: blocked.
  */
 export function isWalkable(x: number, y: number, dir?: Direction): boolean {
   const ch = tileAt(x, y)
@@ -89,8 +91,8 @@ export function isWalkable(x: number, y: number, dir?: Direction): boolean {
 }
 
 /**
- * Calcula a próxima posição ao tentar andar de `pos` na direção `dir`,
- * respeitando bordas, bloqueios e a regra do desnível `_` (pula uma casa para baixo).
+ * Computes the next position when attempting to move from `pos` in direction `dir`,
+ * enforcing borders, obstacles, and the one-way ledge `_` jump rule (hops down one tile).
  */
 export function nextPos(pos: Pos, dir: Direction): StepResult {
   const delta = DIR_DELTA[dir]
@@ -140,8 +142,8 @@ export function isDoor(pos: Pos): boolean {
 }
 
 /**
- * Menor caminho em passos (casas percorridas) entre `from` e `to` usando BFS ponderado por passos
- * (1 passo normal, 2 passos ao pular um desnível `_` para baixo). Retorna `null` se inalcançável.
+ * Shortest path in steps (tiles traversed) from `from` to `to` using Dial's weighted BFS
+ * (1 normal step, 2 steps when jumping down a ledge `_`). Returns `null` if unreachable.
  */
 export function shortestPath(from: Pos = START, to: Pos = DOOR): { steps: number; directions: Direction[] } | null {
   const key = (p: Pos) => `${p.x},${p.y}`
@@ -150,7 +152,7 @@ export function shortestPath(from: Pos = START, to: Pos = DOOR): { steps: number
 
   const dist = new Map<string, number>([[startKey, 0]])
   const prev = new Map<string, { from: string; dir: Direction }>()
-  // Filas por distância inteira (Dial's BFS: pesos 1 e 2)
+  // Integer distance buckets (Dial's BFS: weights 1 and 2)
   const buckets = new Map<number, Pos[]>([[0, [from]]])
   let curDist = 0
   let maxDist = 0
@@ -196,36 +198,35 @@ export function shortestPath(from: Pos = START, to: Pos = DOOR): { steps: number
   return null
 }
 
-/** Origem (canto superior esquerdo, em casas) da câmera 15×10 centrada no jogador e travada nas bordas. */
+/** Top-left origin (in tiles) of the 15x10 camera centered on the player and clamped to map bounds. */
 export function cameraOrigin(pos: Pos): Pos {
-  const maxX = VILA_WIDTH - VIEW_WIDTH
-  const maxY = VILA_HEIGHT - VIEW_HEIGHT
+  const maxX = VILLAGE_WIDTH - VIEW_WIDTH
+  const maxY = VILLAGE_HEIGHT - VIEW_HEIGHT
   const x = Math.max(0, Math.min(maxX, pos.x - (VIEW_WIDTH - 1) / 2))
   const y = Math.max(0, Math.min(maxY, pos.y - (VIEW_HEIGHT - 1) / 2))
   return { x, y }
 }
 
-const NPC_LINES = ['Dizem que o Nébula chega hoje!', 'Fui na loja 3 vezes já…'] as const
-
-/** Texto curto para exibir no DialogBox quando o jogador encosta numa placa `s` ou morador `n`. */
+/** Short dialog line for DialogBox when the player bumps a sign `s` or villager `n`. */
 export function interactionDialog(pos: Pos, npcTalkCount = 0): { speaker: string; text: string } | null {
   const ch = tileAt(pos.x, pos.y)
   if (ch === 's') {
     return {
-      speaker: 'PLACA',
-      text: pos.y < 10 ? '↓ Ponte · Loja do bairro' : '→ Loja do bairro',
+      speaker: i18n.t('lesson:village.speaker_sign'),
+      text: pos.y < 10 ? i18n.t('lesson:village.sign_bridge') : i18n.t('lesson:village.sign_store'),
     }
   }
   if (ch === 'n') {
+    const lines = [i18n.t('lesson:village.npc1'), i18n.t('lesson:village.npc2')]
     return {
-      speaker: 'MORADOR',
-      text: NPC_LINES[Math.abs(npcTalkCount) % NPC_LINES.length],
+      speaker: i18n.t('lesson:village.speaker_npc'),
+      text: lines[Math.abs(npcTalkCount) % lines.length],
     }
   }
   return null
 }
 
-/* ---------- Referência de localização da loja (mini-mapa e seta de borda) ---------- */
+/* ---------- Store location cue (minimap and edge arrow) ---------- */
 
 export type CompassDirection = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 
@@ -241,18 +242,11 @@ export type ShopIndicator = {
 
 const COMPASS_ORDER: readonly CompassDirection[] = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
 
-export const COMPASS_LABELS: Readonly<Record<CompassDirection, string>> = {
-  N: 'norte',
-  NE: 'nordeste',
-  E: 'leste',
-  SE: 'sudeste',
-  S: 'sul',
-  SW: 'sudoeste',
-  W: 'oeste',
-  NW: 'noroeste',
+export function compassLabel(direction: CompassDirection): string {
+  return i18n.t(`village:dir_${direction.toLowerCase()}`)
 }
 
-/** Direção aproximada em 8 rumos de `from` até `to` (`null` se coincidirem). */
+/** Approximate 8-way compass direction from `from` to `to` (`null` if identical). */
 export function compassDirection(from: Pos, to: Pos): CompassDirection | null {
   const dx = to.x - from.x
   const dy = to.y - from.y
@@ -265,7 +259,7 @@ export function compassDirection(from: Pos, to: Pos): CompassDirection | null {
 
 const doorDistanceCache = new Map<string, number>()
 
-/** Menor número de passos até `to` (via BFS existente; cai para distância Manhattan se inalcançável). */
+/** Shortest number of steps to `to` (via BFS; falls back to Manhattan distance if unreachable). */
 export function stepsToTarget(from: Pos, to: Pos = DOOR): number {
   const isDefaultDoor = to.x === DOOR.x && to.y === DOOR.y
   const cacheKey = `${from.x},${from.y}`
@@ -279,25 +273,28 @@ export function stepsToTarget(from: Pos, to: Pos = DOOR): number {
   return steps
 }
 
-/** Informa se a casa `tile` está inteiramente dentro da câmera 15×10 posicionada em `cam`. */
+/** Reports whether `tile` lies completely inside the 15x10 camera anchored at `cam`. */
 export function isTileInCamera(tile: Pos, cam: Pos): boolean {
   return tile.x >= cam.x && tile.x + 1 <= cam.x + VIEW_WIDTH && tile.y >= cam.y && tile.y + 1 <= cam.y + VIEW_HEIGHT
 }
 
-/** Estado completo da seta de borda apontando para a loja quando a porta está fora da câmera. */
+/** Complete state for the edge arrow pointing to the store whenever the door is off-camera. */
 export function shopIndicator(pos: Pos, target: Pos = DOOR): ShopIndicator {
   const cam = cameraOrigin(pos)
   const visible = !isTileInCamera(target, cam)
   const direction = compassDirection(pos, target)
   const steps = stepsToTarget(pos, target)
-  const stepsText = steps === 1 ? '1 passo' : `${steps} passos`
-  const ariaLabel = visible && direction ? `Loja a ${stepsText}, ${COMPASS_LABELS[direction]}` : 'Loja visível no mapa'
+  const stepsText = steps === 1 ? i18n.t('village:step_one') : i18n.t('village:step_other', { count: steps })
+  const ariaLabel =
+    visible && direction
+      ? i18n.t('village:store_away', { steps: stepsText, dir: compassLabel(direction) })
+      : i18n.t('village:store_visible')
   return { visible, direction, steps, stepsText, ariaLabel }
 }
 
 /**
- * Escolhe o canto do mini-mapa (`top-right` por padrão).
- * Se o herói ficar sob a área ocupada pelo mini-mapa no canto superior direito, move para o canto oposto (`top-left`).
+ * Picks the minimap corner (`top-right` by default).
+ * Moves to the opposite corner (`top-left`) if the hero would sit underneath the top-right minimap box.
  */
 export function minimapCorner(
   pos: Pos,
@@ -310,7 +307,7 @@ export function minimapCorner(
   return coversHero ? 'top-left' : 'top-right'
 }
 
-/** Tamanho inteiro de cada tile do mini-mapa (2 px celular, 3–4 px desktop). */
+/** Integer pixel scale per minimap tile (2 px on mobile, 3-4 px on desktop). */
 export function minimapTilePx(tileSize: number): number {
   if (tileSize >= 48) return 4
   if (tileSize >= 32) return 3

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { localizedProduct } from '../../i18n/lesson'
 import { type Round2Schedule, type Round3Schedule, TARGET_PRODUCT_ID } from '../../lib/game'
 import {
   computeR2SceneState,
@@ -11,25 +13,25 @@ import {
   R2_MAILBOX_POS,
   R2_SHOP_DOOR,
   R2_WIDTH,
-} from '../../lib/vilaR2'
+} from '../../lib/villageR2'
 import { prefersReducedMotion } from './fx'
 import { PixelSprite } from './PixelSprite'
-import { ENVELOPE_8X6, ENVELOPE_PALETTE, HEROI_FRAMES, HEROI_PALETTE, productMiniIcon, SPRITE_PALETTE } from './sprites'
+import { ENVELOPE_8X6, ENVELOPE_PALETTE, HERO_FRAMES, HERO_PALETTE, productMiniIcon, SPRITE_PALETTE } from './sprites'
 import {
   MAILBOX_DOWN,
   MAILBOX_UP,
   R2_PIXEL_H,
   R2_PIXEL_W,
-  renderVilaR2Canvas,
+  renderVillageR2Canvas,
   TILE_PX,
-  VILA_PALETTE,
-} from './vilaTiles'
+  VILLAGE_PALETTE,
+} from './villageTiles'
 
-type VilaSchedule = Round2Schedule | Round3Schedule
+type VillageSchedule = Round2Schedule | Round3Schedule
 
 function computeStudentSceneDims(containerWidth: number): { width: number; height: number } {
   const usableW = Math.max(240, containerWidth - 6)
-  // Celular 390×844: 15 × 24 px = 360×240 px; desktop: até 32 px/casa (480×320 px)
+  // Mobile 390x844: 15 x 24 px = 360x240 px; desktop: up to 32 px/tile (480x320 px)
   const tile = usableW >= 480 ? 32 : Math.max(16, Math.min(24, Math.floor(usableW / R2_WIDTH)))
   return { width: tile * R2_WIDTH, height: tile * R2_HEIGHT }
 }
@@ -44,7 +46,7 @@ function computeHostSceneDims(availW: number, availH: number): { width: number; 
   }
 }
 
-export function VilaSpamScene({
+export function VillageSpamScene({
   schedule,
   elapsedMs,
   getElapsedMs,
@@ -55,7 +57,7 @@ export function VilaSpamScene({
   variant = 'student',
   className = '',
 }: {
-  schedule: VilaSchedule
+  schedule: VillageSchedule
   elapsedMs: number
   getElapsedMs?: () => number
   waiting: boolean
@@ -65,6 +67,7 @@ export function VilaSpamScene({
   variant?: 'student' | 'host'
   className?: string
 }) {
+  const { t, i18n } = useTranslation('village')
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [reduced, setReduced] = useState(() => prefersReducedMotion())
@@ -74,7 +77,7 @@ export function VilaSpamScene({
       : computeStudentSceneDims(typeof window === 'undefined' ? 366 : Math.min(window.innerWidth - 20, 560)),
   )
 
-  const [animState, setAnimState] = useState<{ schedule: VilaSchedule; ms: number }>({ schedule, ms: elapsedMs })
+  const [animState, setAnimState] = useState<{ schedule: VillageSchedule; ms: number }>({ schedule, ms: elapsedMs })
   const getElapsedRef = useRef(getElapsedMs)
   getElapsedRef.current = getElapsedMs
 
@@ -84,7 +87,7 @@ export function VilaSpamScene({
     return variant === 'host' ? { id: TARGET_PRODUCT_ID, atMs: 0 } : null
   }, [schedule.phase, playerSub, variant])
 
-  // Acompanha alterações dinâmicas de prefers-reduced-motion
+  // Track dynamic prefers-reduced-motion changes
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -94,12 +97,12 @@ export function VilaSpamScene({
     return () => mq.removeEventListener?.('change', onChange)
   }, [])
 
-  // Renderiza o mapa estático 15×10 uma única vez
+  // Render static 15x10 map once per locale (the store sign is localized)
   useEffect(() => {
-    if (canvasRef.current) renderVilaR2Canvas(canvasRef.current)
-  }, [])
+    if (canvasRef.current) renderVillageR2Canvas(canvasRef.current, i18n.language)
+  }, [i18n.language])
 
-  // Mede o espaço disponível para manter proporção exata 15:10 sem rolagem
+  // Measure available space to keep exact 15:10 aspect ratio without scrolling
   useLayoutEffect(() => {
     const update = () => {
       const el = wrapRef.current
@@ -123,12 +126,12 @@ export function VilaSpamScene({
     }
   }, [variant])
 
-  // Sincroniza relógio base quando pausado, aguardando ou trocando de rodada
+  // Sync base clock when paused, waiting, or switching rounds
   useEffect(() => {
     setAnimState({ schedule, ms: elapsedMs })
   }, [elapsedMs, waiting, paused, schedule])
 
-  // Loop suave (rAF) durante o voo dos envelopes; congela em pausa/waiting/reduced-motion
+  // Smooth rAF loop during envelope flights; freezes on pause/waiting/reduced-motion
   useEffect(() => {
     if (waiting || paused || locked || reduced || !getElapsedRef.current) return
     let rafId = 0
@@ -176,11 +179,11 @@ export function VilaSpamScene({
         envelopes: r2.envelopes,
         hasActiveFlight: r2.hasActiveFlight,
         trails: r2.hasActiveFlight ? R2_HOUSES.map((house) => ({ key: house.id, to: house.target })) : [],
-        bubbles: r2.bubbles.map((b) => ({ ...b, text: 'QUE?!' as const })),
+        bubbles: r2.bubbles.map((b) => ({ ...b, text: 'WHAT?!' as const })),
         houseIcons: [],
         mailboxFlagUp: r2.mailboxFlagUp,
         heroReacting: r2.heroReacting,
-        ariaLabel: `Cena da vila na Rodada 2: a loja central envia cartas para todas as 6 casas. ${r2.arrivedCount} de ${r2.totalCount} avisos recebidos.`,
+        ariaLabel: t('r2_scene_aria', { arrived: r2.arrivedCount, total: r2.totalCount }),
         dataAttrs: {
           'data-r2-sent': r2.sentCount,
           'data-r2-arrived': r2.arrivedCount,
@@ -207,7 +210,7 @@ export function VilaSpamScene({
       houseIcons: r3.houseIcons,
       mailboxFlagUp: r3.mailboxFlagUp,
       heroReacting: r3.heroReacting,
-      ariaLabel: `Cena da vila na Rodada 3: a loja envia um envelope apenas para quem assinou cada produto. ${r3.notifiedCount} avisos enviados.`,
+      ariaLabel: t('r3_scene_aria', { notified: r3.notifiedCount }),
       dataAttrs: {
         'data-r3-notified': r3.notifiedCount,
         'data-r3-arrived': r3.arrivedCount,
@@ -217,30 +220,24 @@ export function VilaSpamScene({
         'data-mailbox-flag': r3.mailboxFlagUp ? 'up' : 'down',
       },
     }
-  }, [schedule, effectiveMs, waiting, reduced, effectivePlayerSub, variant])
+  }, [schedule, effectiveMs, waiting, reduced, effectivePlayerSub, variant, t])
 
-  const statusOverlay = waiting
-    ? 'Aguarde o professor iniciar'
-    : paused
-      ? 'Rodada pausada'
-      : locked
-        ? 'Tempo esgotado'
-        : null
+  const statusOverlay = waiting ? t('status_waiting') : paused ? t('status_paused') : locked ? t('status_locked') : null
 
   return (
-    <div ref={wrapRef} className={`vila-r2-wrap vila-r2-wrap-${variant} ${className}`.trim()}>
+    <div ref={wrapRef} className={`village-r2-wrap village-r2-wrap-${variant} ${className}`.trim()}>
       <div
-        className={`vila-r2-scene vila-r2-scene-${variant} ${scene.phase === 'r3' ? 'vila-r3-scene' : ''}`.trim()}
+        className={`village-r2-scene village-r2-scene-${variant} ${scene.phase === 'r3' ? 'village-r3-scene' : ''}`.trim()}
         style={{ width: `${dims.width}px`, height: `${dims.height}px` }}
         {...scene.dataAttrs}
         role="img"
         aria-label={scene.ariaLabel}
       >
-        <canvas ref={canvasRef} width={R2_PIXEL_W} height={R2_PIXEL_H} className="vila-r2-canvas" />
+        <canvas ref={canvasRef} width={R2_PIXEL_W} height={R2_PIXEL_H} className="village-r2-canvas" />
 
         {scene.hasActiveFlight && scene.trails.length > 0 && (
           <svg
-            className="vila-r2-trails"
+            className="village-r2-trails"
             viewBox={`0 0 ${R2_PIXEL_W} ${R2_PIXEL_H}`}
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -263,13 +260,13 @@ export function VilaSpamScene({
         {scene.houseIcons.map((badge) => (
           <div
             key={badge.houseId}
-            className={`vila-r3-sub-badge ${badge.active ? 'vila-r3-sub-badge-active' : ''}`.trim()}
+            className={`village-r3-sub-badge ${badge.active ? 'village-r3-sub-badge-active' : ''}`.trim()}
             style={{
               left: `${(badge.x / R2_WIDTH) * 100}%`,
               top: `${(badge.y / R2_HEIGHT) * 100}%`,
             }}
             data-house-sub={badge.product.id}
-            title={badge.product.nome}
+            title={localizedProduct(badge.product).name}
             aria-hidden="true"
           >
             <PixelSprite
@@ -277,13 +274,13 @@ export function VilaSpamScene({
               palette={SPRITE_PALETTE}
               scale={2}
               title=""
-              className="vila-r3-sub-icon"
+              className="village-r3-sub-icon"
             />
           </div>
         ))}
 
         <div
-          className={`vila-r2-mailbox ${scene.mailboxFlagUp ? 'vila-r2-mailbox-up' : ''}`}
+          className={`village-r2-mailbox ${scene.mailboxFlagUp ? 'village-r2-mailbox-up' : ''}`}
           style={{
             left: `${(R2_MAILBOX_POS.x / R2_WIDTH) * 100}%`,
             top: `${(R2_MAILBOX_POS.y / R2_HEIGHT) * 100}%`,
@@ -294,15 +291,15 @@ export function VilaSpamScene({
         >
           <PixelSprite
             art={scene.mailboxFlagUp ? MAILBOX_UP : MAILBOX_DOWN}
-            palette={VILA_PALETTE}
+            palette={VILLAGE_PALETTE}
             scale={2}
             title=""
-            className="vila-r2-fill-sprite"
+            className="village-r2-fill-sprite"
           />
         </div>
 
         <div
-          className={`vila-r2-hero ${scene.heroReacting ? 'vila-r2-hero-react' : ''}`}
+          className={`village-r2-hero ${scene.heroReacting ? 'village-r2-hero-react' : ''}`}
           style={{
             left: `${(R2_HERO_POS.x / R2_WIDTH) * 100}%`,
             top: `${(R2_HERO_POS.y / R2_HEIGHT) * 100}%`,
@@ -311,20 +308,20 @@ export function VilaSpamScene({
           }}
           aria-hidden="true"
         >
-          <span className="vila-hero-shadow" />
+          <span className="village-hero-shadow" />
           <PixelSprite
-            art={HEROI_FRAMES.down[scene.heroReacting ? 1 : 0]}
-            palette={HEROI_PALETTE}
+            art={HERO_FRAMES.down[scene.heroReacting ? 1 : 0]}
+            palette={HERO_PALETTE}
             scale={2}
             title=""
-            className="vila-hero-sprite"
+            className="village-hero-sprite"
           />
         </div>
 
         {scene.envelopes.map((env) => (
           <div
             key={env.key}
-            className={`vila-r2-envelope ${env.landed ? 'vila-r2-envelope-landed' : ''}`}
+            className={`village-r2-envelope ${env.landed ? 'village-r2-envelope-landed' : ''}`}
             style={{
               left: `${(env.x / R2_WIDTH) * 100}%`,
               top: `${(env.y / R2_HEIGHT) * 100}%`,
@@ -336,7 +333,7 @@ export function VilaSpamScene({
               palette={ENVELOPE_PALETTE}
               scale={2}
               title=""
-              className="vila-r2-envelope-sprite"
+              className="village-r2-envelope-sprite"
             />
           </div>
         ))}
@@ -344,19 +341,19 @@ export function VilaSpamScene({
         {scene.bubbles.map((b) => (
           <div
             key={b.key}
-            className={`vila-r2-bubble ${b.text === 'OBA!' ? 'vila-r3-bubble' : ''}`.trim()}
+            className={`village-r2-bubble ${b.text === 'YAY!' ? 'village-r3-bubble' : ''}`.trim()}
             style={{
               left: `${(b.x / R2_WIDTH) * 100}%`,
               top: `${(b.y / R2_HEIGHT) * 100}%`,
             }}
             aria-hidden="true"
           >
-            {b.text}
+            {b.text === 'YAY!' ? t('yay') : t('what')}
           </div>
         ))}
 
         {statusOverlay && (
-          <div className="vila-status-banner" role="status">
+          <div className="village-status-banner" role="status">
             {statusOverlay}
           </div>
         )}

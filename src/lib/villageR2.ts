@@ -1,4 +1,4 @@
-// Cena fixa das Rodadas 2 ("A loja avisa todo mundo") e 3 ("Assinatura") na vila 15×10 e estado determinístico.
+// Fixed scene for Rounds 2 ("The store notifies everyone") and 3 ("Subscription") in the 15x10 village and deterministic state.
 
 import {
   type ArrivalEvent,
@@ -29,38 +29,38 @@ export const R2_MAP: readonly string[] = [
 export const R2_WIDTH = 15
 export const R2_HEIGHT = 10
 
-/** Personagem da R1 parado na frente da casa do jogador, olhando para baixo. */
+/** Round 1 character standing in front of the player house, facing down. */
 export const R2_HERO_POS: Point = { x: 9, y: 7 }
 
-/** Caixa de correio do jogador. */
+/** Player's mailbox. */
 export const R2_MAILBOX_POS: Point = { x: 9, y: 8 }
 
-/** Origem dos envelopes na porta da loja (4×3 em cols 6..9, rows 4..6). */
+/** Envelope origin at the store door (4x3 in cols 6..9, rows 4..6). */
 export const R2_SHOP_DOOR: Point = { x: 8, y: 6.35 }
 
-/** Duração do voo em arco de cada envelope (ms). */
+/** Flight arc duration for each envelope (ms). */
 export const R2_FLIGHT_MS = 600
 
-/** Duração dos balões "QUE?!" nos vizinhos e da bandeirinha levantada (ms). */
+/** Duration of neighbor "WHAT?!" bubbles and raised mailbox flag (ms). */
 export const R2_BUBBLE_MS = 1200
 
-/** Duração da breve reação do personagem ao receber carta (ms). */
+/** Duration of the hero's brief reaction upon receiving a letter (ms). */
 const R2_HERO_REACT_MS = 450
 
-/** Altura máxima do arco parabólico em casas (eixo Y para cima). */
+/** Peak height of the parabolic arc in tiles (upward Y axis). */
 const R2_ARC_HEIGHT = 1.05
 
 export type R2House = {
   id: string
   kind: 'neighbor' | 'player'
-  /** Canto superior esquerdo da casa 3×2 no mapa 15×10. */
+  /** Top-left corner of the 3x2 house on the 15x10 map. */
   tx: number
   ty: number
   roofMain: string
   roofStripe: string
-  /** Ponto de destino do envelope em coordenadas do mapa (0..15, 0..10). */
+  /** Envelope destination point in map coordinates (0..15, 0..10). */
   target: Point
-  /** Âncora do balão "QUE?!" sobre o telhado (apenas casas vizinhas). */
+  /** Anchor for the "WHAT?!" bubble above the roof (neighbor houses only). */
   bubbleAnchor: Point | null
 }
 
@@ -132,21 +132,21 @@ export function r2TileAt(x: number, y: number): string | null {
   return R2_MAP[y][x]
 }
 
-/** Instante (ms) em que os envelopes de um aviso saem da porta da loja para chegar em `ev.atMs`. */
+/** Timestamp (ms) when envelopes leave the store door to arrive at `ev.atMs`. */
 export function envelopeLaunchMs(ev: Pick<ArrivalEvent, 'atMs'>): number {
   return Math.max(0, ev.atMs - R2_FLIGHT_MS)
 }
 
 /**
- * Cartas já recebidas num instante `elapsedMs`, da mais recente para a mais antiga
- * (mesma ordem da pilha de cartas recebidas).
+ * Letters already received at `elapsedMs`, newest first
+ * (matching the received-letter stack order).
  */
 export function visibleR2Letters(schedule: Round2Schedule, elapsedMs: number, waiting = false): ArrivalEvent[] {
   if (waiting) return []
   return schedule.events.filter((e) => e.atMs <= elapsedMs).reverse()
 }
 
-/** Posição em arco parabólico entre `from` e `to` para progresso normalizado `t` em [0, 1]. */
+/** Position along a parabolic arc from `from` to `to` for normalized progress in [0, 1]. */
 export function arcPosition(from: Point, to: Point, progress: number, arcHeight = R2_ARC_HEIGHT): Point {
   const p = Math.max(0, Math.min(1, progress))
   const lift = 4 * p * (1 - p) * arcHeight
@@ -189,8 +189,8 @@ export type R2SceneState = {
 }
 
 /**
- * Calcula o estado visual completo da cena da Rodada 2 em `elapsedMs` a partir do roteiro determinístico.
- * A carta do Nébula tem exatamente a mesma animação das demais (sem destaque extra na cena).
+ * Computes the complete visual state of the Round 2 scene at `elapsedMs` from the deterministic schedule.
+ * The Nebula letter uses the exact same animation as every other product (no special cue in the scene).
  */
 export function computeR2SceneState(
   schedule: Round2Schedule,
@@ -304,7 +304,7 @@ export function computeR2SceneState(
   }
 }
 
-/* ---------- Rodada 3 ("Assinatura") na mesma vila 15×10 ---------- */
+/* ---------- Round 3 ("Subscription") in the same 15x10 village ---------- */
 
 export type PlayerSubscription = {
   id: string
@@ -326,7 +326,7 @@ export type HouseIconBadge = {
 }
 
 export type R3Bubble = NeighborBubble & {
-  text: 'OBA!'
+  text: 'YAY!'
 }
 
 export type R3SceneState = {
@@ -345,7 +345,7 @@ export type R3SceneState = {
 }
 
 /**
- * Atribui de forma determinística os 5 produtos não-Nébula do catálogo da R3 às 5 casas vizinhas.
+ * Deterministically assigns the 5 non-Nebula products from the R3 house catalog to the 5 neighbor houses.
  */
 export function assignR3NeighborSubscriptions(catalog: readonly StoreProduct[]): NeighborSubscription[] {
   const neighbors = R2_HOUSES.filter((h) => h.kind === 'neighbor')
@@ -358,8 +358,8 @@ export function assignR3NeighborSubscriptions(catalog: readonly StoreProduct[]):
 }
 
 /**
- * Retorna apenas as casas assinantes de `ev.product` (vizinha correspondente e/ou casa do jogador,
- * respeitando a regra de que o jogador precisa ter assinado até `ev.atMs`).
+ * Returns only the houses subscribed to `ev.product` (matching neighbor and/or player house,
+ * enforcing that the player must have subscribed by `ev.atMs`).
  */
 export function r3TargetHousesForEvent(
   ev: Pick<ArrivalEvent, 'product' | 'atMs'>,
@@ -380,8 +380,8 @@ export function r3TargetHousesForEvent(
 }
 
 /**
- * Calcula o estado visual completo da cena da Rodada 3 em `elapsedMs` a partir do roteiro determinístico.
- * A loja envia envelopes apenas para a(s) casa(s) que assinaram cada produto; quem recebe mostra "OBA!".
+ * Computes the complete visual state of the Round 3 scene at `elapsedMs` from the deterministic schedule.
+ * The store sends envelopes only to house(s) subscribed to each product; recipients display "YAY!".
  */
 export function computeR3SceneState(
   schedule: Round3Schedule,
@@ -510,7 +510,7 @@ export function computeR3SceneState(
             houseId: house.id,
             x: house.bubbleAnchor.x,
             y: house.bubbleAnchor.y,
-            text: 'OBA!',
+            text: 'YAY!',
           })
         } else if (house.kind === 'player' && showPlayerBubble) {
           bubbles.push({
@@ -519,7 +519,7 @@ export function computeR3SceneState(
             houseId: house.id,
             x: house.tx + 1.5,
             y: house.ty + 0.05,
-            text: 'OBA!',
+            text: 'YAY!',
           })
         }
       }

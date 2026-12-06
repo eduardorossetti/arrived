@@ -12,14 +12,14 @@ import {
   totalPatternDurationMs,
 } from './fx'
 
-describe('fx.ts — funções puras de som e vibração', () => {
+describe('fx.ts — pure sound and vibration helpers', () => {
   const kinds: SoundKind[] = ['step', 'nope', 'plim', 'alert', 'buy', 'win']
 
-  it('define padrões sonoros curtos, audíveis e de volume baixo para todos os tipos', () => {
+  it('defines short, audible, low-volume sound patterns for every kind', () => {
     expect(Object.keys(SOUND_PATTERNS).sort()).toEqual([...kinds].sort())
     for (const kind of kinds) {
       const notes = getSoundPattern(kind)
-      expect(notes.length, `${kind} deve ter notas`).toBeGreaterThan(0)
+      expect(notes.length, `${kind} should have notes`).toBeGreaterThan(0)
       for (const n of notes) {
         expect(n.freq).toBeGreaterThanOrEqual(100)
         expect(n.freq).toBeLessThanOrEqual(3000)
@@ -32,14 +32,14 @@ describe('fx.ts — funções puras de som e vibração', () => {
     }
   })
 
-  it('normaliza padrões de vibração numéricos e em lista', () => {
+  it('normalizes scalar and array vibration patterns', () => {
     expect(normalizeBuzzPattern(80)).toEqual([80])
     expect(normalizeBuzzPattern([100, 50, 100])).toEqual([100, 50, 100])
     expect(normalizeBuzzPattern([0, -10, Number.NaN])).toEqual([])
     expect(normalizeBuzzPattern([1500, 50.6])).toEqual([1000, 51])
   })
 
-  it('interpreta flag de mudo com padrão LIGADO (muted = false)', () => {
+  it('parses mute flag defaulting to ON (muted = false)', () => {
     expect(parseMutedFlag(null)).toBe(false)
     expect(parseMutedFlag(undefined)).toBe(false)
     expect(parseMutedFlag('')).toBe(false)
@@ -51,7 +51,7 @@ describe('fx.ts — funções puras de som e vibração', () => {
     expect(serializeMutedFlag(false)).toBe('0')
   })
 
-  it('só permite som quando visão do aluno está ativa, áudio desbloqueado e não mutado', () => {
+  it('allows sound only when student audio is enabled, unlocked, and not muted', () => {
     expect(canPlaySound({ studentAudioEnabled: true, unlocked: true, muted: false })).toBe(true)
     expect(canPlaySound({ studentAudioEnabled: false, unlocked: true, muted: false })).toBe(false)
     expect(canPlaySound({ studentAudioEnabled: true, unlocked: false, muted: false })).toBe(false)
@@ -60,7 +60,7 @@ describe('fx.ts — funções puras de som e vibração', () => {
 })
 
 describe('computeStudentRank', () => {
-  it('calcula posição com empates e retorna null se aluno não estiver no placar', () => {
+  it('computes rank with ties and returns null if student is not on the board', () => {
     const board = [
       { userId: 'u1', name: 'Ana', r1: 140, r2: 120, r3: null, total: 260 },
       { userId: 'u2', name: 'Bia', r1: 140, r2: 120, r3: null, total: 260 },

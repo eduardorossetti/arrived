@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 
 import { AnswersList, R1OutcomeItems, R1vsR2Table, WordCloud } from '../components/ClassPanels'
 import {
-  AberturaLoja,
-  E2Explicacao,
-  ObjetivoRevelado,
+  E2Explanation,
+  ObjectiveReveal,
+  ObserverTheory,
+  OpeningStore,
   PlatformReveal,
   RgCredit,
   RgFigure,
   StationPrompt,
-  TeoriaObserver,
 } from '../components/docs'
-import { FeiraGraph } from '../components/Feira'
+import { FairGraph } from '../components/Fair'
+import { LocaleToggle } from '../components/LocaleToggle'
 import { ClassReport } from '../components/Reports'
 import { FinalPodium } from '../components/retro/FinalPodium'
 import { prefersReducedMotion } from '../components/retro/fx'
@@ -20,17 +22,19 @@ import { PixelSprite } from '../components/retro/PixelSprite'
 import { RetroStage } from '../components/retro/RetroStage'
 import { RoundCompareChart } from '../components/retro/RoundCompareChart'
 import {
+  BELL_A,
   ENVELOPE_8X6,
   ENVELOPE_PALETTE,
-  LOJA,
-  LOJA_ABERTA,
   NEBULA,
-  SINO_A,
   SPRITE_PALETTE,
+  STORE_FRONT,
+  STORE_OPEN,
 } from '../components/retro/sprites'
-import { VilaOverviewCanvas } from '../components/retro/VilaMap'
-import { VilaSpamScene } from '../components/retro/VilaSpamScene'
+import { VillageOverviewCanvas } from '../components/retro/VillageMap'
+import { VillageSpamScene } from '../components/retro/VillageSpamScene'
 import { Bar, BloomRail, Code, Counter, QR, Sheet, Timer } from '../components/ui'
+import { translate } from '../i18n'
+import { useLesson } from '../i18n/lesson'
 import {
   extractTextAnswers,
   listPublishedOrders,
@@ -41,22 +45,7 @@ import {
   summarizeVotes,
 } from '../lib/classStats'
 import { countWords } from '../lib/cloud'
-import {
-  APOIO_PROFESSOR,
-  type ApoioBloco,
-  AULA,
-  ENCOMENDA,
-  ESTACAO1,
-  ESTACAO2,
-  ESTACAO3,
-  FALAS,
-  PALAVRA,
-  PALPITE,
-  RODADAS,
-  VOTO,
-} from '../lib/content'
-import { generateObserverSkeleton } from '../lib/encomenda'
-import { publishersFromOrders } from '../lib/feira'
+import { publishersFromOrders } from '../lib/fair'
 import {
   analyzeR1Tradeoff,
   buildR1Schedule,
@@ -72,7 +61,8 @@ import {
   summarizeR3,
   TARGET_PRODUCT_ID,
 } from '../lib/game'
-import { isLocalOrigin, LOCAL_ORIGIN_WARNING } from '../lib/origin'
+import { generateObserverSkeleton } from '../lib/order'
+import { isLocalOrigin } from '../lib/origin'
 import { orderPayload, payloadString, round1, round2, round3 } from '../lib/payload'
 import { PHASES, type PhaseId, phaseIndex, phaseOf } from '../lib/phases'
 import { scoreLesson } from '../lib/report'
@@ -86,15 +76,17 @@ import {
   serverNow,
   setRoomData,
   setTimer,
-  useFeiraEvents,
-  useFeiraSubscriptions,
+  useFairEvents,
+  useFairSubscriptions,
   usePlayers,
   useRemaining,
   useRoom,
   useSession,
   useSubmissions,
 } from '../lib/room'
-import { computeR2SceneState, computeR3SceneState } from '../lib/vilaR2'
+import { computeR2SceneState, computeR3SceneState } from '../lib/villageR2'
+
+import type { CribBlock } from '../lib/content'
 
 type Ctx = {
   room: Room
@@ -106,41 +98,44 @@ type Ctx = {
   waiting: boolean
 }
 
-function TeacherCrib({ blocos }: { blocos: ApoioBloco[] }) {
+function TeacherCrib({ blocks }: { blocks: CribBlock[] }) {
+  const lesson = useLesson()
   const [i, setI] = useState(0)
   useEffect(() => {
     setI(0)
-  }, [blocos])
-  const atual = blocos[Math.min(i, blocos.length - 1)]
-  if (!atual) return null
-  const varios = blocos.length > 1
+  }, [blocks])
+  const current = blocks[Math.min(i, blocks.length - 1)]
+  if (!current) return null
+  const several = blocks.length > 1
   return (
     <div className="teacher-crib">
-      <p className="teacher-crib-kicker">Para explicar</p>
-      {varios && (
-        <div className="teacher-crib-tabs" role="tablist" aria-label="Exemplos para explicar">
-          {blocos.map((bloco, n) => (
-            <button key={bloco.titulo} type="button" role="tab" aria-selected={n === i} onClick={() => setI(n)}>
-              {bloco.titulo.split(' — ')[0]}
+      <p className="teacher-crib-kicker">{lesson.ui.talkingPoints}</p>
+      {several && (
+        <div className="teacher-crib-tabs" role="tablist" aria-label={lesson.ui.examplesTabs}>
+          {blocks.map((block, n) => (
+            <button key={block.title} type="button" role="tab" aria-selected={n === i} onClick={() => setI(n)}>
+              {block.title.split(' — ')[0]}
             </button>
           ))}
         </div>
       )}
-      <div className="teacher-crib-item" role={varios ? 'tabpanel' : undefined}>
-        <h3>{atual.titulo}</h3>
-        <p>{atual.nota}</p>
-        {atual.codigo && <pre className="code teacher-crib-code">{atual.codigo}</pre>}
+      <div className="teacher-crib-item" role={several ? 'tabpanel' : undefined}>
+        <h3>{current.title}</h3>
+        <p>{current.note}</p>
+        {current.code && <pre className="code teacher-crib-code">{current.code}</pre>}
       </div>
     </div>
   )
 }
 
 /**
- * O professor usa duas janelas: o telão (`/host/CODE`, compartilhado no Meet, só o palco) e o painel
- * (`/host/CODE/controle`, com as falas e os botões), para que as falas nunca apareçam para a turma.
- * As setas e o passador (PageUp/PageDown) trocam de fase nas duas.
+ * The instructor uses two windows: the projector (`/host/CODE`, shared on screen, stage only) and the
+ * control panel (`/host/CODE/controle`, with speaking cues and buttons), so cues never appear to the class.
+ * Arrow keys and clicker keys (PageUp/PageDown) change phases in both windows.
  */
-export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
+export function HostView({ mode = 'projector' }: { mode?: 'projector' | 'control' }) {
+  const { t } = useTranslation(['phases', 'host'])
+  const lesson = useLesson()
   const { code = '' } = useParams()
   const { uid, error } = useSession()
   const room = useRoom(code)
@@ -174,16 +169,15 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (error) return <div className="center-screen">Erro de conexão: {error}</div>
+  if (error) return <div className="center-screen">{t('common:connection_error', { error })}</div>
   if (room === 'notfound')
     return (
       <div className="center-screen">
-        Sala {code} não encontrada. <Link to="/">Criar outra</Link>
+        {t('common:room_not_found', { code })} <Link to="/">{t('host:create_another')}</Link>
       </div>
     )
-  if (!room || !uid) return <div className="center-screen">Conectando…</div>
-  if (room.host_id !== uid)
-    return <div className="center-screen">Esta sala foi criada em outro navegador. Só quem criou pode controlá-la.</div>
+  if (!room || !uid) return <div className="center-screen">{t('common:connecting')}</div>
+  if (room.host_id !== uid) return <div className="center-screen">{t('host:wrong_browser')}</div>
 
   const idx = phaseIndex(pending ?? room.phase)
   const phase = phaseOf(pending ?? room.phase)
@@ -220,35 +214,36 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
   const top = (
     <header className="host-top">
       <div className="brand">
-        <span className="brand-mark">◉</span> {AULA.titulo}
+        <span className="brand-mark">◉</span> {lesson.meta.title}
       </div>
       <div className="host-phase">
         <span>
-          {idx + 1}/{PHASES.length} · {phase.titulo}
+          {idx + 1}/{PHASES.length} · {t(`phases:${phase.id}`)}
         </span>
       </div>
       <Timer remaining={remaining} total={room.timer_seconds} paused={paused} waiting={waiting} />
       <div className="host-room">
-        Sala <b>{code}</b> · {players.length} clientes
+        {lesson.ui.room(code)} · {players.length} {lesson.ui.customers(players.length)}
       </div>
+      <LocaleToggle />
     </header>
   )
 
-  if (mode === 'telao') {
+  if (mode === 'projector') {
     const isFit =
-      room.phase.endsWith('_resultado') ||
-      room.phase === 'abertura' ||
+      room.phase.endsWith('_result') ||
+      room.phase === 'opening' ||
       room.phase === 'r1' ||
       room.phase === 'r2' ||
       room.phase === 'r3' ||
-      room.phase === 'diagnostico' ||
-      room.phase === 'objetivo' ||
+      room.phase === 'diagnosis' ||
+      room.phase === 'objective' ||
       room.phase === 'e2' ||
       room.phase === 'e3' ||
-      room.phase === 'podio' ||
-      (room.phase === 'mural' && Boolean(room.data.mural?.revealPlatform))
+      room.phase === 'podium' ||
+      (room.phase === 'fair' && Boolean(room.data.fair?.revealPlatform))
     return (
-      <div className={`host host-telao ${isFit ? 'host-fit' : ''}`}>
+      <div className={`host host-projector ${isFit ? 'host-fit' : ''}`}>
         <div className="projection-top">
           <BloomRail phase={room.phase} />
           {top}
@@ -261,77 +256,79 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
             type="button"
             onClick={() => window.open(`/host/${code}/controle`, `controle-${code}`, 'popup,width=760,height=620')}
           >
-            Abrir painel do professor ↗
+            {lesson.ui.openConsole}
           </button>
-          <span>← → ou passador trocam de fase · P inicia/pausa o timer</span>
+          <span>{lesson.ui.phaseKeys}</span>
         </footer>
       </div>
     )
   }
 
   const sent = phase.step ? subs.filter((s) => s.step === phase.step).length : null
-  const revealOn = Boolean(room.data.mural?.revealPlatform)
-  const diagFrame: 0 | 1 = room.data.diagnosticoQuadro === 1 ? 1 : 0
-  const apoio = APOIO_PROFESSOR[room.phase]
+  const revealOn = Boolean(room.data.fair?.revealPlatform)
+  const diagFrame: 0 | 1 = room.data.diagnosisFrame === 1 ? 1 : 0
+  const crib = lesson.crib[room.phase]
   return (
     <div className="host control-panel">
       {top}
       <section className="control-body">
         {isLocalOrigin(window.location.hostname) && (
           <p className="local-origin-warning local-origin-warning-sm" role="alert">
-            {LOCAL_ORIGIN_WARNING}
+            {t('host:local_origin_warning')}
           </p>
         )}
         <p className="teacher-note">
-          <b>Diga:</b> {FALAS[room.phase]}
+          <b>{t('host:say')}</b> {t(`host:cues.${room.phase}`)}
         </p>
-        {apoio && <TeacherCrib blocos={apoio} />}
+        {crib && <TeacherCrib blocks={crib} />}
         {sent !== null && (
           <p>
-            <b>{sent}</b> de {players.length} enviaram
+            <b>{sent}</b> {t('host:submitted_of', { total: players.length })}
           </p>
         )}
-        {room.phase === 'diagnostico' && (
+        {room.phase === 'diagnosis' && (
           <p>
             <button
               type="button"
               className={diagFrame === 0 ? 'primary' : undefined}
               disabled={busy}
-              onClick={() => act(() => setRoomData(code, { ...room.data, diagnosticoQuadro: diagFrame === 0 ? 1 : 0 }))}
+              onClick={() => act(() => setRoomData(code, { ...room.data, diagnosisFrame: diagFrame === 0 ? 1 : 0 }))}
             >
-              {diagFrame === 0 ? 'Próximo quadro (Solução) →' : '← Quadro anterior (Problema e analogia)'}
+              {diagFrame === 0 ? t('host:next_frame_btn') : t('host:prev_frame_btn')}
             </button>
           </p>
         )}
-        {room.phase === 'mural' && (
+        {room.phase === 'fair' && (
           <p>
             <button
               type="button"
               className={revealOn ? undefined : 'primary'}
               disabled={busy}
               onClick={() =>
-                act(() => setRoomData(code, { mural: { id: room.data.mural?.id ?? null, revealPlatform: !revealOn } }))
+                act(() => setRoomData(code, { fair: { id: room.data.fair?.id ?? null, revealPlatform: !revealOn } }))
               }
             >
-              {revealOn ? 'Voltar aos modelos da turma' : '✦ Revelar Observer desta aula'}
+              {revealOn ? t('host:back_to_models') : t('host:reveal_observer')}
             </button>
           </p>
         )}
-        <p className="control-next">A seguir: {PHASES[idx + 1]?.titulo ?? '— fim da aula —'}</p>
+        <p className="control-next">
+          {t('host:up_next', { next: PHASES[idx + 1] ? t(`phases:${PHASES[idx + 1].id}`) : t('host:end_of_lesson') })}
+        </p>
       </section>
       <footer className="host-controls">
         <button type="button" disabled={busy || idx === 0} onClick={() => go(PHASES[idx - 1].id)}>
-          ← Anterior
+          {t('host:previous_btn')}
         </button>
         <select
           value={room.phase}
           disabled={busy}
           onChange={(e) => go(e.target.value as PhaseId)}
-          aria-label="Ir para fase"
+          aria-label={t('host:go_to_phase')}
         >
           {PHASES.map((p, i) => (
             <option key={p.id} value={p.id}>
-              {i + 1}. {p.titulo}
+              {i + 1}. {t(`phases:${p.id}`)}
             </option>
           ))}
         </select>
@@ -343,26 +340,26 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
               disabled={busy || !canPause}
               onClick={() => togglePause.current()}
               aria-pressed={paused}
-              title="Atalho: tecla P"
+              title={t('host:shortcut_pause')}
             >
-              {waiting ? '▶ Iniciar' : paused ? '▶ Retomar' : '⏸ Pausar'}
+              {waiting ? t('host:start_btn') : paused ? t('host:resume_btn') : t('host:pause_btn')}
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() => act(() => setTimer(code, (remaining ?? 0) + 15, paused, false, room))}
             >
-              +15 s
+              {t('host:plus_15s')}
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() => act(() => setTimer(code, phase.timer ?? 60, true, true, room))}
             >
-              Reiniciar timer
+              {t('host:reset_timer')}
             </button>
             <button type="button" disabled={busy} onClick={() => act(() => setTimer(code, 0, false, false, room))}>
-              Encerrar tempo
+              {t('host:end_timer')}
             </button>
           </>
         )}
@@ -372,7 +369,7 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
           disabled={busy || idx === PHASES.length - 1}
           onClick={() => go(PHASES[idx + 1].id)}
         >
-          Próxima →
+          {t('host:next_btn')}
         </button>
       </footer>
     </div>
@@ -380,25 +377,27 @@ export function HostView({ mode = 'telao' }: { mode?: 'telao' | 'controle' }) {
 }
 
 function Stage({ ctx }: { ctx: Ctx }) {
+  const { t } = useTranslation('host')
+  const lesson = useLesson()
   const { room, players, subs, names } = ctx
   const total = players.length
   const count = (step: string) => subs.filter((s) => s.step === step).length
   const studentUrl = `${window.location.origin}/s/${room.code}`
 
   switch (room.phase) {
-    case 'abertura':
+    case 'opening':
       return (
-        <div className="split results-split abertura-split">
-          <AberturaLoja />
-          <RetroStage kicker="Entrem na loja" title="Escaneie ou abra o link" className="join-panel retro-join-panel">
+        <div className="split results-split opening-split">
+          <OpeningStore />
+          <RetroStage kicker={lesson.ui.enterStore} title={lesson.ui.scanLink} className="join-panel retro-join-panel">
             {isLocalOrigin(window.location.hostname) && (
               <p className="local-origin-warning" role="alert">
-                {LOCAL_ORIGIN_WARNING}
+                {t('local_origin_warning')}
               </p>
             )}
             <QR value={studentUrl} size={220} />
             <p className="join-url">{studentUrl.replace(/^https?:\/\//, '')}</p>
-            <Counter done={total} total={total} label="clientes na loja" />
+            <Counter done={total} total={total} label={lesson.ui.customersInStore} />
             <div className="chips">
               {players.map((p) => (
                 <span key={p.user_id} className="chip">
@@ -409,13 +408,13 @@ function Stage({ ctx }: { ctx: Ctx }) {
           </RetroStage>
         </div>
       )
-    case 'palavra': {
-      const words = countWords(subs.filter((s) => s.step === 'palavra').map((s) => payloadString(s.payload, 'texto')))
+    case 'word': {
+      const words = countWords(subs.filter((s) => s.step === 'word').map((s) => payloadString(s.payload, 'text')))
       return (
-        <Sheet title={PALAVRA.titulo}>
-          <Counter done={count('palavra')} total={total} />
+        <Sheet title={lesson.word.title}>
+          <Counter done={count('word')} total={total} />
           <WordCloud words={words} />
-          <p>{PALAVRA.devolutiva}</p>
+          <p>{lesson.word.feedback}</p>
         </Sheet>
       )
     }
@@ -423,38 +422,38 @@ function Stage({ ctx }: { ctx: Ctx }) {
     case 'r2':
     case 'r3':
       return <HostRoundStage ctx={ctx} roundId={room.phase} />
-    case 'r1_resultado':
+    case 'r1_result':
       return <HostR1Result ctx={ctx} />
-    case 'r2_resultado':
+    case 'r2_result':
       return <HostR2Result ctx={ctx} />
-    case 'r3_resultado':
+    case 'r3_result':
       return <HostR3Result ctx={ctx} />
-    case 'diagnostico': {
-      const diagFrame: 0 | 1 = room.data.diagnosticoQuadro === 1 ? 1 : 0
+    case 'diagnosis': {
+      const diagFrame: 0 | 1 = room.data.diagnosisFrame === 1 ? 1 : 0
       const toggleDiagFrame = () => {
-        void setRoomData(room.code, { ...room.data, diagnosticoQuadro: diagFrame === 0 ? 1 : 0 }).catch((e: Error) =>
-          alert(`Não foi possível trocar o quadro: ${e.message}`),
+        void setRoomData(room.code, { ...room.data, diagnosisFrame: diagFrame === 0 ? 1 : 0 }).catch((e: Error) =>
+          alert(t('switch_frame_err', { message: e.message })),
         )
       }
-      return <TeoriaObserver mode="host" frame={diagFrame} onToggleFrame={toggleDiagFrame} />
+      return <ObserverTheory mode="host" frame={diagFrame} onToggleFrame={toggleDiagFrame} />
     }
-    case 'palpite':
-    case 'objetivo':
+    case 'guess':
+    case 'objective':
       return (
-        <div className={`split ${room.phase === 'objetivo' ? 'results-split' : ''}`.trim()}>
+        <div className={`split ${room.phase === 'objective' ? 'results-split' : ''}`.trim()}>
           <Sheet
-            kicker="Palpites da turma"
-            title={PALPITE.titulo}
-            className={room.phase === 'objetivo' ? 'result-sheet' : ''}
+            kicker={lesson.ui.classGuesses}
+            title={lesson.guess.title}
+            className={room.phase === 'objective' ? 'result-sheet' : ''}
           >
-            <Counter done={count('palpite')} total={total} />
-            <AnswersList items={extractTextAnswers(subs, 'palpite', names, 'texto')} />
+            <Counter done={count('guess')} total={total} />
+            <AnswersList items={extractTextAnswers(subs, 'guess', names, 'text')} />
           </Sheet>
-          {room.phase === 'objetivo' ? (
-            <ObjetivoRevelado />
+          {room.phase === 'objective' ? (
+            <ObjectiveReveal />
           ) : (
-            <Sheet kicker="Objetivo" className="center objective-pending">
-              <p className="lead">O objetivo desta aula aparece aqui depois dos palpites.</p>
+            <Sheet kicker={lesson.docs.objectiveKicker} className="center objective-pending">
+              <p className="lead">{t('objective_pending')}</p>
             </Sheet>
           )}
         </div>
@@ -462,56 +461,56 @@ function Stage({ ctx }: { ctx: Ctx }) {
     case 'e1':
     case 'e2':
     case 'e3': {
-      const station = { e1: ESTACAO1, e2: ESTACAO2, e3: ESTACAO3 }[room.phase]
+      const station = { e1: lesson.station1, e2: lesson.station2, e3: lesson.station3 }[room.phase]
       return (
-        <Sheet title={station.titulo} className={room.phase === 'e3' ? 'e3-host-sheet result-sheet' : ''}>
+        <Sheet title={station.title} className={room.phase === 'e3' ? 'e3-host-sheet result-sheet' : ''}>
           <Counter done={count(room.phase)} total={total} />
           <StationPrompt id={room.phase} host />
         </Sheet>
       )
     }
-    case 'e1_resultado':
-    case 'e2_resultado':
-    case 'e3_resultado':
+    case 'e1_result':
+    case 'e2_result':
+    case 'e3_result':
       return <StationResults ctx={ctx} />
-    case 'encomenda': {
-      const orders = subs.filter((s) => s.step === 'encomenda')
+    case 'order': {
+      const orders = subs.filter((s) => s.step === 'order')
       const exampleCode = generateObserverSkeleton({
-        cenario: 'Loja avisa quando o Nébula chega',
-        publicadora: 'Loja',
-        evento: 'chegou',
-        assinantes: ['ClienteApp', 'ClienteEmail'],
+        scenario: t('example_order_scenario'),
+        publisher: t('example_order_publisher'),
+        event: t('example_order_event'),
+        subscribers: [t('example_order_sub1'), t('example_order_sub2')],
       })
       return (
         <div className="split">
-          <Sheet title={ENCOMENDA.titulo}>
-            <p className="lead">{ENCOMENDA.enunciado}</p>
-            <p className="hint">Exemplo do esqueleto gerado:</p>
+          <Sheet title={lesson.order.title}>
+            <p className="lead">{lesson.order.prompt}</p>
+            <p className="hint">{t('example_skeleton')}</p>
             <Code>{exampleCode}</Code>
           </Sheet>
-          <Sheet title="Modelos publicados">
-            <Counter done={orders.length} total={total} label="publicaram" />
+          <Sheet title={t('published_models')}>
+            <Counter done={orders.length} total={total} label={t('published_label')} />
             <ul className="published-list" aria-live="polite">
               {orders.map((s) => {
                 const o = orderPayload(s.payload)
                 return (
                   <li key={s.id}>
-                    <b>{names.get(s.user_id) ?? 'Cliente'}</b>
-                    <span>{o.cenario}</span>
+                    <b>{names.get(s.user_id) ?? t('common:customer_fallback')}</b>
+                    <span>{o.scenario}</span>
                   </li>
                 )
               })}
             </ul>
-            {orders.length === 0 && <p className="hint">Os cenários da turma aparecem aqui ao vivo.</p>}
+            {orders.length === 0 && <p className="hint">{t('live_scenarios_empty')}</p>}
           </Sheet>
         </div>
       )
     }
-    case 'mural':
-      return <Mural ctx={ctx} />
-    case 'podio':
+    case 'fair':
+      return <FairStage ctx={ctx} />
+    case 'podium':
       return <FinalPodium entries={scoreLesson(subs, names)} />
-    case 'relatorio':
+    case 'report':
       return <ClassReport rows={subs} names={names} />
     default:
       return null
@@ -544,8 +543,10 @@ function useRoundClock(room: Room, durationSec: number, synced: boolean, paused:
 }
 
 function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3' }) {
+  const { t } = useTranslation('host')
+  const lesson = useLesson()
   const { room, players, subs, synced, paused, waiting } = ctx
-  const info = RODADAS.find((r) => r.id === roundId)!
+  const info = lesson.rounds.find((r) => r.id === roundId)!
   const durationSec = phaseOf(roundId).timer ?? (roundId === 'r1' ? 60 : 40)
   const { elapsedMs, liveElapsedMs, salt } = useRoundClock(room, durationSec, synced, paused, waiting)
 
@@ -565,7 +566,7 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
   const roundSubs = subs.filter((s) => s.step === roundId)
 
   if (roundId === 'r2' && r2Schedule) {
-    const r2BoughtCount = roundSubs.filter((s) => round2(s.payload).comprou).length
+    const r2BoughtCount = roundSubs.filter((s) => round2(s.payload).bought).length
     const r2State = computeR2SceneState(r2Schedule, elapsedMs, {
       waiting,
       reducedMotion: prefersReducedMotion(),
@@ -573,11 +574,9 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
 
     return (
       <div className="split results-split host-r2-split">
-        <RetroStage kicker="Jogo · Chegou?" title={info.nome} showHorizon className="host-round-stage host-r2-stage">
-          <p className="lead host-round-intro host-r2-intro">
-            A loja envia uma carta para todas as casas a cada produto que chega.
-          </p>
-          <VilaSpamScene
+        <RetroStage kicker={t('game_kicker')} title={info.name} showHorizon className="host-round-stage host-r2-stage">
+          <p className="lead host-round-intro host-r2-intro">{t('r2_intro')}</p>
+          <VillageSpamScene
             schedule={r2Schedule}
             elapsedMs={elapsedMs}
             getElapsedMs={liveElapsedMs}
@@ -586,31 +585,31 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
             variant="host"
           />
         </RetroStage>
-        <RetroStage kicker="Ao vivo" title="Enviando spam" className="center host-round-counter host-r2-counter">
+        <RetroStage
+          kicker={lesson.ui.liveKicker}
+          title={t('r2_title')}
+          className="center host-round-counter host-r2-counter"
+        >
           <div className="host-counter-scene" aria-hidden="true">
-            <PixelSprite art={LOJA} palette={SPRITE_PALETTE} scale={3} title="" />
+            <PixelSprite art={STORE_FRONT} palette={SPRITE_PALETTE} scale={3} title="" />
             <PixelSprite art={ENVELOPE_8X6} palette={ENVELOPE_PALETTE} scale={4} title="" />
             <PixelSprite art={NEBULA} palette={SPRITE_PALETTE} scale={3} title="" />
           </div>
           <div className="host-r2-stats">
             <div className="stat-card retro-stat-card host-r2-stat">
-              <small>Na vila</small>
+              <small>{t('in_village')}</small>
               <p className="host-r2-stat-val">
-                Cartas enviadas: <b>{r2State.sentCount}</b> de {r2State.totalCount}
+                {t('letters_sent_of')} <b>{r2State.sentCount}</b> {t('common:of_total', { total: r2State.totalCount })}
               </p>
             </div>
             <div className="stat-card retro-stat-card host-r2-stat">
-              <small>Na turma</small>
+              <small>{t('in_class')}</small>
               <p className="host-r2-stat-val">
-                Compraram: <b>{r2BoughtCount}</b> de {players.length}
+                {t('bought_of')} <b>{r2BoughtCount}</b> {t('common:of_total', { total: players.length })}
               </p>
             </div>
           </div>
-          <p className="hint host-counter-hint">
-            {waiting
-              ? 'Aperte ▶ Iniciar para a loja começar a enviar cartas para toda a vila.'
-              : 'Cada produto que chega dispara envelopes para todas as casas — até para quem não quer.'}
-          </p>
+          <p className="hint host-counter-hint">{waiting ? t('r2_wait_hint') : t('r2_live_hint')}</p>
         </RetroStage>
       </div>
     )
@@ -619,7 +618,7 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
   if (roundId === 'r3' && r3Schedule) {
     const r3BoughtCount = roundSubs.filter((s) => {
       const d = round3(s.payload)
-      return d.assinou === TARGET_PRODUCT_ID && d.atraso_ms !== null
+      return d.subscribed === TARGET_PRODUCT_ID && d.delay_ms !== null
     }).length
     const r3State = computeR3SceneState(r3Schedule, elapsedMs, {
       waiting,
@@ -630,11 +629,9 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
 
     return (
       <div className="split results-split host-r2-split">
-        <RetroStage kicker="Jogo · Chegou?" title={info.nome} showHorizon className="host-round-stage host-r2-stage">
-          <p className="lead host-round-intro host-r2-intro">
-            Cada casa assinou um produto: a loja envia um único envelope só para quem assinou.
-          </p>
-          <VilaSpamScene
+        <RetroStage kicker={t('game_kicker')} title={info.name} showHorizon className="host-round-stage host-r2-stage">
+          <p className="lead host-round-intro host-r2-intro">{t('r3_intro')}</p>
+          <VillageSpamScene
             schedule={r3Schedule}
             elapsedMs={elapsedMs}
             getElapsedMs={liveElapsedMs}
@@ -644,43 +641,43 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
             variant="host"
           />
         </RetroStage>
-        <RetroStage kicker="Ao vivo" title="Notificação dirigida" className="center host-round-counter host-r2-counter">
+        <RetroStage
+          kicker={lesson.ui.liveKicker}
+          title={t('r3_title')}
+          className="center host-round-counter host-r2-counter"
+        >
           <div className="host-counter-scene" aria-hidden="true">
-            <PixelSprite art={LOJA} palette={SPRITE_PALETTE} scale={3} title="" />
-            <PixelSprite art={SINO_A} palette={SPRITE_PALETTE} scale={3} title="" />
+            <PixelSprite art={STORE_FRONT} palette={SPRITE_PALETTE} scale={3} title="" />
+            <PixelSprite art={BELL_A} palette={SPRITE_PALETTE} scale={3} title="" />
             <PixelSprite art={NEBULA} palette={SPRITE_PALETTE} scale={3} title="" />
           </div>
           <div className="host-r2-stats">
             <div className="stat-card retro-stat-card host-r2-stat">
-              <small>Na vila</small>
+              <small>{t('in_village')}</small>
               <p className="host-r2-stat-val">
-                Avisos enviados: <b>{r3State.notifiedCount}</b>
+                {t('alerts_sent')} <b>{r3State.notifiedCount}</b>
               </p>
             </div>
             <div className="stat-card retro-stat-card host-r2-stat">
-              <small>Na turma</small>
+              <small>{t('in_class')}</small>
               <p className="host-r2-stat-val">
-                Compraram: <b>{r3BoughtCount}</b> de {players.length}
+                {t('bought_of')} <b>{r3BoughtCount}</b> {t('common:of_total', { total: players.length })}
               </p>
             </div>
           </div>
-          <p className="hint host-counter-hint">
-            {waiting
-              ? 'Os alunos já podem assinar no celular. Aperte ▶ Iniciar para começar as chegadas na vila.'
-              : 'Cada chegada dispara 1 envelope só para o assinante daquele produto — sem spam e sem "QUE?!".'}
-          </p>
+          <p className="hint host-counter-hint">{waiting ? t('r3_wait_hint') : t('r3_live_hint')}</p>
         </RetroStage>
       </div>
     )
   }
 
-  const r1BoughtCount = roundSubs.filter((s) => round1(s.payload).atraso_ms !== null).length
+  const r1BoughtCount = roundSubs.filter((s) => round1(s.payload).delay_ms !== null).length
   const r1SoldOutCount = roundSubs.filter((s) => {
     const d = round1(s.payload)
-    return d.atraso_ms === null && d.esgotado
+    return d.delay_ms === null && d.sold_out
   }).length
-  const r1SoldOutByData = typeof room.data.esgotaAlvoMs?.r1 === 'number' && room.data.esgotaAlvoMs.r1 <= 0
-  const r1ArrivedByData = typeof room.data.chegadaAlvoMs?.r1 === 'number' && room.data.chegadaAlvoMs.r1 <= 0
+  const r1SoldOutByData = typeof room.data.soldOutTargetMs?.r1 === 'number' && room.data.soldOutTargetMs.r1 <= 0
+  const r1ArrivedByData = typeof room.data.arrivalTargetMs?.r1 === 'number' && room.data.arrivalTargetMs.r1 <= 0
   const r1Stock: 'soon' | 'arrived' | 'sold_out' = waiting
     ? 'soon'
     : r1SoldOutByData || (r1Schedule !== null && room.timer_seconds !== 0 && elapsedMs >= r1Schedule.soldOutMs)
@@ -688,41 +685,41 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
       : r1ArrivedByData || (r1Schedule !== null && room.timer_seconds !== 0 && elapsedMs >= r1Schedule.arrivalMs)
         ? 'arrived'
         : 'soon'
-  const stockLabel = r1Stock === 'arrived' ? 'Chegou!' : r1Stock === 'sold_out' ? 'Esgotado' : 'Em breve'
+  const stockLabel =
+    r1Stock === 'arrived' ? lesson.ui.inStock : r1Stock === 'sold_out' ? lesson.ui.soldOut : lesson.ui.comingSoon
   const stockHint =
-    r1Stock === 'arrived'
-      ? 'O Console Nébula está na loja — corram para comprar antes que acabe!'
-      : r1Stock === 'sold_out'
-        ? 'Acabou o estoque do Nébula! Quem chegar agora encontra a loja esgotada.'
-        : 'Cada ida à loja antes da chegada conta como visita perdida.'
+    r1Stock === 'arrived' ? t('r1_stock_arrived') : r1Stock === 'sold_out' ? t('r1_stock_sold_out') : t('r1_stock_soon')
 
   return (
     <div className="split results-split host-r1-split">
-      <RetroStage kicker="Jogo · Chegou?" title={info.nome} showHorizon className="host-round-stage">
-        <p className="lead host-round-intro">{info.instrucao}</p>
-        <VilaOverviewCanvas />
-        {waiting && <p className="answer-key host-wait-note">Aguardando o professor apertar ▶ Iniciar.</p>}
+      <RetroStage kicker={t('game_kicker')} title={info.name} showHorizon className="host-round-stage">
+        <p className="lead host-round-intro">{info.instructions}</p>
+        <VillageOverviewCanvas />
+        {waiting && <p className="answer-key host-wait-note">{t('r1_wait_note')}</p>}
         {!waiting && (
           <div className="store-status retro-status-note">
-            <p className="hint">
-              O instante de chegada do Nébula é secreto nesta rodada — andem até a loja para conferir!
-            </p>
+            <p className="hint">{t('r1_secret_note')}</p>
           </div>
         )}
       </RetroStage>
-      <RetroStage kicker="Ao vivo" title="Compras registradas" className="center host-round-counter">
+      <RetroStage kicker={lesson.ui.liveKicker} title={t('recorded_purchases')} className="center host-round-counter">
         <div className="host-counter-scene" aria-hidden="true">
-          <PixelSprite art={r1Stock === 'arrived' ? LOJA_ABERTA : LOJA} palette={SPRITE_PALETTE} scale={3} title="" />
+          <PixelSprite
+            art={r1Stock === 'arrived' ? STORE_OPEN : STORE_FRONT}
+            palette={SPRITE_PALETTE}
+            scale={3}
+            title=""
+          />
           <PixelSprite art={NEBULA} palette={SPRITE_PALETTE} scale={3} title="" />
         </div>
         <div className={`r1-stock-box r1-stock-${r1Stock}`} role="status" aria-live="polite">
-          <small>Estoque do Nébula</small>
+          <small>{t('nebula_stock')}</small>
           <strong className="r1-stock-badge">{stockLabel}</strong>
         </div>
-        <Counter done={r1BoughtCount} total={players.length} label="compraram" />
+        <Counter done={r1BoughtCount} total={players.length} label={t('bought_label')} />
         {r1SoldOutCount > 0 && (
           <p className="hint r1-soldout-count">
-            Chegaram tarde (esgotado): <b>{r1SoldOutCount}</b>
+            {t('arrived_late_sold_out')} <b>{r1SoldOutCount}</b>
           </p>
         )}
         <p className="hint host-counter-hint">{stockHint}</p>
@@ -732,46 +729,43 @@ function HostRoundStage({ ctx, roundId }: { ctx: Ctx; roundId: 'r1' | 'r2' | 'r3
 }
 
 function HostR1Result({ ctx }: { ctx: Ctx }) {
+  const { t } = useTranslation('host')
   const entries = namedSubs(ctx.subs, 'r1', ctx.names)
   const s = summarizeR1(entries)
   const tradeoff = analyzeR1Tradeoff(entries)
   return (
-    <RetroStage
-      kicker="Rodada 1 — Ir à loja"
-      title="RODADA 1 · CUSTO DE PERGUNTAR"
-      className="result-sheet r1-result-sheet"
-    >
+    <RetroStage kicker={t('phases:r1')} title={t('r1_result_title')} className="result-sheet r1-result-sheet">
       <div className="cards2 stat-grid result-stats-grow">
         <article className="stat-card retro-stat-card">
-          <small>Visitas perdidas (média)</small>
-          <p className="big-number">{formatAvg(s.mediaVisitas)}</p>
+          <small>{t('panels:wasted_visits_avg')}</small>
+          <p className="big-number">{formatAvg(s.meanVisits)}</p>
           <p className="hint">
-            Máximo: {s.maxVisitas ?? '—'} · Total na turma: {s.totalVisitas}
+            {t('panels:max_colon')} {s.maxVisits ?? '—'} · {t('panels:class_total_colon')} {s.totalVisits}
           </p>
         </article>
         <article className="stat-card retro-stat-card">
-          <small>Tempo médio até comprar</small>
-          <p className="big-number">{formatDelay(s.mediaAtrasoMs)}</p>
+          <small>{t('panels:avg_time_to_buy')}</small>
+          <p className="big-number">{formatDelay(s.meanDelayMs)}</p>
           <R1OutcomeItems
-            compraram={s.compraram}
+            boughtCount={s.boughtCount}
             total={s.total}
-            esgotado={s.chegaramTarde}
-            naoCompraram={s.naoCompraram}
+            sold_out={s.lateCount}
+            notBoughtCount={s.notBoughtCount}
           />
         </article>
       </div>
       <div className="result-insight-row result-insight-grow r1-insight-row">
         <div className="tradeoff-card retro-tradeoff-card">
-          <small className="tradeoff-kicker">Visitando a loja · Trade-off</small>
+          <small className="tradeoff-kicker">{t('panels:tradeoff_kicker')}</small>
           {tradeoff.hasData && (
             <div className="tradeoff-pills">
               <span>
-                <b>Mais visitas:</b> {formatAvg(tradeoff.maisVisitas.mediaVisitas)} visitas →{' '}
-                {formatDelay(tradeoff.maisVisitas.mediaAtrasoMs)}
+                <b>{t('panels:more_visits_colon')}</b> {formatAvg(tradeoff.moreVisits.meanVisits)}{' '}
+                {t('panels:visits_arrow')} {formatDelay(tradeoff.moreVisits.meanDelayMs)}
               </span>
               <span>
-                <b>Menos visitas:</b> {formatAvg(tradeoff.menosVisitas.mediaVisitas)} visitas →{' '}
-                {formatDelay(tradeoff.menosVisitas.mediaAtrasoMs)}
+                <b>{t('panels:fewer_visits_colon')}</b> {formatAvg(tradeoff.fewerVisits.meanVisits)}{' '}
+                {t('panels:visits_arrow')} {formatDelay(tradeoff.fewerVisits.meanDelayMs)}
               </span>
             </div>
           )}
@@ -779,8 +773,8 @@ function HostR1Result({ ctx }: { ctx: Ctx }) {
         </div>
         <RgFigure
           src="/img/refactoring-guru/problema-visitar-loja.png"
-          alt="Ilustração do cliente indo e voltando à loja várias vezes"
-          caption="Visitando a loja"
+          alt={t('panels:fig_r1_alt')}
+          caption={t('panels:fig_r1_caption')}
           className="rg-card-thumb rg-card-thumb-lg"
         />
       </div>
@@ -790,37 +784,37 @@ function HostR1Result({ ctx }: { ctx: Ctx }) {
 }
 
 function HostR2Result({ ctx }: { ctx: Ctx }) {
+  const { t } = useTranslation('host')
   const s1 = summarizeR1(namedSubs(ctx.subs, 'r1', ctx.names))
   const s2 = summarizeR2(namedSubs(ctx.subs, 'r2', ctx.names))
   return (
-    <RetroStage
-      kicker="Rodada 2 — A loja avisa todo mundo"
-      title="RODADA 2 · O PREÇO DO SPAM"
-      className="result-sheet r2-result-sheet"
-    >
+    <RetroStage kicker={t('phases:r2')} title={t('r2_result_title')} className="result-sheet r2-result-sheet">
       <div className="cards2 stat-grid">
         <article className="stat-card retro-stat-card">
-          <small>Avisos inúteis (média)</small>
-          <p className="big-number">{formatAvg(s2.mediaInuteis)}</p>
-          <p className="hint">Total de ruído na turma: {s2.totalInuteis}</p>
+          <small>{t('panels:useless_alerts_avg')}</small>
+          <p className="big-number">{formatAvg(s2.meanWasted)}</p>
+          <p className="hint">
+            {t('panels:class_noise_total_colon')} {s2.totalWasted}
+          </p>
         </article>
         <article className="stat-card retro-stat-card">
-          <small>Tempo médio até comprar (compras certas)</small>
-          <p className="big-number">{formatDelay(s2.mediaAtrasoMs)}</p>
+          <small>{t('panels:avg_time_to_buy_correct')}</small>
+          <p className="big-number">{formatDelay(s2.meanDelayMs)}</p>
           <p className="hint">
-            Compraram errado: {s2.compraramErrado} · Não compraram: {s2.naoCompraram}
+            {t('panels:wrong_purchases_colon')} {s2.boughtWrongCount} · {t('panels:did_not_buy_colon')}{' '}
+            {s2.notBoughtCount}
           </p>
         </article>
       </div>
       <div className="result-insight-row result-insight-grow r2-insight-row">
         <div className="stat-card retro-stat-card compare-card">
-          <h3>Rodada 1 vs Rodada 2</h3>
+          <h3>{t('panels:r1_vs_r2')}</h3>
           <R1vsR2Table s1={s1} s2={s2} />
         </div>
         <RgFigure
           src="/img/refactoring-guru/problema-spam.png"
-          alt="Ilustração da loja enviando avisos para todas as casas"
-          caption="Enviando spam"
+          alt={t('panels:fig_r2_alt')}
+          caption={t('panels:fig_r2_caption')}
           className="rg-card-thumb rg-card-thumb-lg"
         />
       </div>
@@ -830,40 +824,36 @@ function HostR2Result({ ctx }: { ctx: Ctx }) {
 }
 
 function HostR3Result({ ctx }: { ctx: Ctx }) {
+  const { t } = useTranslation('host')
+  const lesson = useLesson()
   const s1 = summarizeR1(namedSubs(ctx.subs, 'r1', ctx.names))
   const s2 = summarizeR2(namedSubs(ctx.subs, 'r2', ctx.names))
   const s3 = summarizeR3(namedSubs(ctx.subs, 'r3', ctx.names))
   const votes = summarizeVotes(ctx.subs)
-  const justifications = extractTextAnswers(ctx.subs, 'voto', ctx.names, 'justificativa')
+  const justifications = extractTextAnswers(ctx.subs, 'vote', ctx.names, 'justification')
 
   return (
-    <RetroStage
-      kicker="Rodada 3 — Assinatura"
-      title="Rodada 3 · As três soluções"
-      className="r3-result-sheet result-sheet"
-    >
+    <RetroStage kicker={t('phases:r3')} title={t('r3_result_title')} className="r3-result-sheet result-sheet">
       <RoundCompareChart
-        visitas={{ r1: s1.mediaVisitas, r2: 0, r3: 0 }}
-        inuteis={{ r1: 0, r2: s2.mediaInuteis, r3: s3.mediaInuteis }}
-        atrasoMs={{ r1: s1.mediaAtrasoMs, r2: s2.mediaAtrasoMs, r3: s3.mediaAtrasoMs }}
-        r2Errors={s2.compraramErrado}
-        r3Bought={s3.compraram}
+        visits={{ r1: s1.meanVisits, r2: 0, r3: 0 }}
+        wasted={{ r1: 0, r2: s2.meanWasted, r3: s3.meanWasted }}
+        delayMs={{ r1: s1.meanDelayMs, r2: s2.meanDelayMs, r3: s3.meanDelayMs }}
+        r2Errors={s2.boughtWrongCount}
+        r3Bought={s3.boughtCount}
         r3Total={s3.total}
       />
       <div className="r3-bottom-grid">
         <div className="stat-card retro-stat-card r3-vote-card">
-          <h3>{VOTO.pergunta}</h3>
+          <h3>{lesson.vote.question}</h3>
           <div className="r3-vote-bars">
             {votes.options.map((o) => (
-              <Bar key={o.id} label={o.nome} value={o.count} total={votes.total} correct={o.correct} />
+              <Bar key={o.id} label={o.name} value={o.count} total={votes.total} correct={o.correct} />
             ))}
           </div>
-          <p className="hint">
-            {votes.total} de {ctx.players.length} votaram no celular.
-          </p>
+          <p className="hint">{lesson.ui.votedOf(votes.total, ctx.players.length)}</p>
         </div>
         <div className="stat-card retro-stat-card r3-answers-card">
-          <h3>Justificativas da turma</h3>
+          <h3>{lesson.ui.classJustifications}</h3>
           <AnswersList items={justifications} />
         </div>
       </div>
@@ -872,22 +862,28 @@ function HostR3Result({ ctx }: { ctx: Ctx }) {
 }
 
 function StationResults({ ctx }: { ctx: Ctx }) {
+  const { t } = useTranslation('host')
+  const lesson = useLesson()
   const { room, subs, names } = ctx
-  if (room.phase === 'e1_resultado') {
+  if (room.phase === 'e1_result') {
     const s = summarizeE1(subs)
     return (
-      <Sheet title={ESTACAO1.titulo} className="e1-result-sheet result-sheet">
+      <Sheet title={lesson.station1.title} className="e1-result-sheet result-sheet">
         <p className="answer-key">
-          {s.total > 0 && <b>{pct(s.allCorrectRatio)} acertaram todos os 4 papéis. </b>}
-          {ESTACAO1.explicacao}
+          {s.total > 0 && (
+            <b>
+              {pct(s.allCorrectRatio)} {t('e1_all_correct', { count: lesson.station1.questions.length })}{' '}
+            </b>
+          )}
+          {lesson.station1.explanation}
         </p>
         <div className="cards2 e1-bars-grid">
           {s.questions.map((q) => (
             <article key={q.id} className="stat-card e1-q-result">
-              <h3>{q.rotulo}</h3>
+              <h3>{q.label}</h3>
               <div className="e1-q-bars">
                 {q.options.map((o) => (
-                  <Bar key={o.id} label={o.texto} value={o.count} total={s.total} correct={o.correct} />
+                  <Bar key={o.id} label={o.text} value={o.count} total={s.total} correct={o.correct} />
                 ))}
               </div>
             </article>
@@ -897,21 +893,21 @@ function StationResults({ ctx }: { ctx: Ctx }) {
     )
   }
 
-  if (room.phase === 'e2_resultado') {
+  if (room.phase === 'e2_result') {
     const s = summarizeE2(subs)
-    const justifications = extractTextAnswers(subs, 'e2', names, 'justificativa')
+    const justifications = extractTextAnswers(subs, 'e2', names, 'justification')
     return (
-      <Sheet title={ESTACAO2.titulo} className="e2-result-sheet result-sheet">
-        <E2Explicacao />
+      <Sheet title={lesson.station2.title} className="e2-result-sheet result-sheet">
+        <E2Explanation />
         <div className="stat-card e2-group-card e2-single-chart">
-          <h3>{ESTACAO2.pergunta}</h3>
-          {s.opcoes.map((o) => (
-            <Bar key={o.id} label={o.nome} value={o.count} total={s.total} correct={o.correct} />
+          <h3>{lesson.station2.question}</h3>
+          {s.options.map((o) => (
+            <Bar key={o.id} label={o.name} value={o.count} total={s.total} correct={o.correct} />
           ))}
         </div>
         {justifications.length > 0 && (
           <div className="stat-card e2-answers-card">
-            <h3>Justificativas da turma</h3>
+            <h3>{lesson.ui.classJustifications}</h3>
             <AnswersList items={justifications} />
           </div>
         )}
@@ -920,21 +916,19 @@ function StationResults({ ctx }: { ctx: Ctx }) {
   }
 
   const s = summarizeE3(subs)
-  const justifications = extractTextAnswers(subs, 'e3', names, 'justificativa')
+  const justifications = extractTextAnswers(subs, 'e3', names, 'justification')
   return (
-    <Sheet title={ESTACAO3.titulo} className="e3-result-sheet result-sheet">
-      <p className="answer-key">{ESTACAO3.explicacao}</p>
+    <Sheet title={lesson.station3.title} className="e3-result-sheet result-sheet">
+      <p className="answer-key">{lesson.station3.explanation}</p>
       <div className="split e3-result-body">
         <div className="stat-card e3-bars-card">
-          <h3>
-            Escolhas da turma ({s.total} {s.total === 1 ? 'resposta' : 'respostas'})
-          </h3>
+          <h3>{lesson.ui.classChoices(s.total)}</h3>
           <div className="e3-proposals">
             {s.options.map((o) => (
               <div key={o.id} className={`e3-proposal-stat ${o.correct ? 'e3-proposal-correct' : ''}`}>
                 <div className="e3-proposal-head">
                   <b>
-                    {o.titulo}
+                    {o.title}
                     {o.correct ? ' ✓' : ''}
                   </b>
                   <span className="e3-proposal-pct">{pct(o.ratio)}</span>
@@ -942,15 +936,13 @@ function StationResults({ ctx }: { ctx: Ctx }) {
                 <div className="bar-track e3-bar-track">
                   <div className="bar-fill" style={{ width: `${o.ratio * 100}%` }} />
                 </div>
-                <small>
-                  {o.count} de {s.total} {s.total === 1 ? 'voto' : 'votos'}
-                </small>
+                <small>{t('panels:votes_of_total', { n: o.count, count: s.total })}</small>
               </div>
             ))}
           </div>
         </div>
         <div className="stat-card e3-answers-card">
-          <h3>Justificativas da turma</h3>
+          <h3>{lesson.ui.classJustifications}</h3>
           <AnswersList items={justifications} />
         </div>
       </div>
@@ -958,47 +950,48 @@ function StationResults({ ctx }: { ctx: Ctx }) {
   )
 }
 
-const updateMural = (code: string, mural: { id?: string | null; revealPlatform?: boolean }) =>
-  setRoomData(code, { mural }).catch((e: Error) => alert(`Não foi possível atualizar o mural: ${e.message}`))
+const updateFair = (code: string, fair: { id?: string | null; revealPlatform?: boolean }) =>
+  setRoomData(code, { fair }).catch((e: Error) => alert(translate('host:update_gallery_err', { message: e.message })))
 
-function Mural({ ctx }: { ctx: Ctx }) {
+function FairStage({ ctx }: { ctx: Ctx }) {
+  const { t } = useTranslation('host')
   const { room, subs, names } = ctx
   const finals = listPublishedOrders(subs, names)
-  const focus = room.data.mural
+  const focus = room.data.fair
   const revealOn = Boolean(focus?.revealPlatform)
   const sel = finals.find((s) => s.id === focus?.id)
-  const feiraOn = room.phase === 'mural' && !revealOn && !sel
-  const subscriptions = useFeiraSubscriptions(room.code, feiraOn || Boolean(sel))
-  const events = useFeiraEvents(room.code, feiraOn || Boolean(sel))
+  const fairOn = room.phase === 'fair' && !revealOn && !sel
+  const subscriptions = useFairSubscriptions(room.code, fairOn || Boolean(sel))
+  const events = useFairEvents(room.code, fairOn || Boolean(sel))
   const publishers = useMemo(() => publishersFromOrders(finals), [finals])
 
   return (
-    <div className="mural mural-feira">
-      <aside className="mural-list">
+    <div className="fair fair-fair">
+      <aside className="fair-list">
         <button
           type="button"
-          className={`mural-reveal-btn ${revealOn ? 'active' : 'primary'}`}
-          onClick={() => updateMural(room.code, { id: focus?.id ?? null, revealPlatform: !revealOn })}
+          className={`fair-reveal-btn ${revealOn ? 'active' : 'primary'}`}
+          onClick={() => updateFair(room.code, { id: focus?.id ?? null, revealPlatform: !revealOn })}
         >
-          {revealOn ? '← Ver modelos da turma' : '✦ Revelar Observer desta aula'}
+          {revealOn ? t('view_models') : t('reveal_observer')}
         </button>
-        <h3>Modelos publicados ({finals.length})</h3>
+        <h3>{t('published_models_count', { count: finals.length })}</h3>
         {finals.map((item) => {
           const active = !revealOn && item.id === focus?.id
           return (
             <button
               type="button"
               key={item.id}
-              className={`mural-item ${active ? 'active' : ''}`}
+              className={`fair-item ${active ? 'active' : ''}`}
               onClick={() =>
-                updateMural(room.code, {
+                updateFair(room.code, {
                   id: active ? null : item.id,
                   revealPlatform: false,
                 })
               }
             >
               <b>{item.author}</b>
-              <small>{item.order.cenario}</small>
+              <small>{item.order.scenario}</small>
             </button>
           )
         })}
@@ -1006,22 +999,22 @@ function Mural({ ctx }: { ctx: Ctx }) {
       {revealOn ? (
         <PlatformReveal />
       ) : sel ? (
-        <Sheet kicker={`Modelo Observer de ${sel.author}`} title={sel.order.cenario}>
-          <div className="chips mural-roles">
+        <Sheet kicker={t('model_by', { author: sel.author })} title={sel.order.scenario}>
+          <div className="chips fair-roles">
             <span className="chip">
-              <b>Publicadora:</b> {sel.order.publicadora}
+              <b>{t('publisher_label')}</b> {sel.order.publisher}
             </span>
             <span className="chip">
-              <b>Evento:</b> {sel.order.evento}
+              <b>{t('event_label')}</b> {sel.order.event}
             </span>
             <span className="chip">
-              <b>Assinantes:</b> {sel.order.assinantes.join(', ')}
+              <b>{t('subscribers_label')}</b> {sel.order.subscribers.join(', ')}
             </span>
           </div>
           <Code big>{generateObserverSkeleton(sel.order)}</Code>
         </Sheet>
       ) : (
-        <FeiraGraph publishers={publishers} subscriptions={subscriptions} events={events} />
+        <FairGraph publishers={publishers} subscriptions={subscriptions} events={events} />
       )}
     </div>
   )

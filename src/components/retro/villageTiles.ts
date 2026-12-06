@@ -1,57 +1,57 @@
-// Tiles 16×16 em pixel art original e renderizador estático do mapa 33×22 da vila (Rodada 1).
+// Original 16x16 pixel-art tiles and static renderer for the 33x22 village map (Round 1).
 
-import { DOOR, START, tileAt, VILA_HEIGHT, VILA_MAP, VILA_WIDTH } from '../../lib/vila'
-import { R2_HEIGHT, R2_HOUSES, R2_MAP, R2_WIDTH, r2TileAt } from '../../lib/vilaR2'
-import { HEROI_BAIXO_A, HEROI_PALETTE } from './sprites'
+import { DOOR, START, tileAt, VILLAGE_HEIGHT, VILLAGE_MAP, VILLAGE_WIDTH } from '../../lib/village'
+import { R2_HEIGHT, R2_HOUSES, R2_MAP, R2_WIDTH, r2TileAt } from '../../lib/villageR2'
+import { HERO_BAIXO_A, HERO_PALETTE } from './sprites'
 
 export const TILE_PX = 16
-export const MAP_PIXEL_W = VILA_WIDTH * TILE_PX
-export const MAP_PIXEL_H = VILA_HEIGHT * TILE_PX
+export const MAP_PIXEL_W = VILLAGE_WIDTH * TILE_PX
+export const MAP_PIXEL_H = VILLAGE_HEIGHT * TILE_PX
 export const R2_PIXEL_W = R2_WIDTH * TILE_PX
 export const R2_PIXEL_H = R2_HEIGHT * TILE_PX
 
-export const VILA_PALETTE: Readonly<Record<string, string>> = {
-  g: '#68b860', // grama base
-  G: '#58a450', // tufo escuro
-  l: '#84cc70', // tufo claro
-  m: '#489446', // grama alta média
-  M: '#34783c', // grama alta escura
-  d: '#dec48c', // estrada de terra
-  D: '#c8aa74', // grão escuro terra
-  e: '#ebd6a4', // grão claro terra
-  E: '#9ea862', // borda da estrada com a grama
-  w: '#ffffff', // branco (flor / toldo)
-  y: '#fadc5a', // amarelo (flor / placa)
-  o: '#fab43c', // miolo flor
-  p: '#ff6e6e', // flor coral
-  t: '#24683c', // copa árvore escura
-  T: '#348848', // copa árvore média
-  v: '#58aa5c', // copa árvore clara
-  V: '#8cce78', // brilho copa árvore
-  s: '#3c7840', // sombra no chão
-  k: '#6e4a2c', // madeira escura / tronco
-  b: '#4088d8', // água
-  B: '#2868b4', // sombra água
-  c: '#8cc4f8', // ondulação água
-  a: '#e8dcaa', // margem de areia
-  u: '#aa7040', // tábua ponte
-  U: '#784c28', // fenda ponte
-  r: '#603c20', // corrimão ponte
-  W: '#fafafa', // cerca branca frente
-  f: '#ececec', // cerca branca sombra leve
-  F: '#969696', // sombra cerca
-  h: '#549a50', // topo desnível
-  H: '#468c48', // face desnível
-  j: '#306838', // sombra desnível
-  q: '#82828c', // pedra base
-  Q: '#b0b0ba', // pedra brilho
-  z: '#5c5c68', // pedra sombra
-  n: '#c48c50', // madeira clara placa
-  R: '#d2463c', // caixa de correio
-  K: '#50321e', // cabelo morador
-  S: '#f4c8a0', // pele morador
-  O: '#dc783c', // túnica morador
-  x: '#141414', // olhos morador
+export const VILLAGE_PALETTE: Readonly<Record<string, string>> = {
+  g: '#68b860', // base grass
+  G: '#58a450', // dark tuft
+  l: '#84cc70', // light tuft
+  m: '#489446', // medium tall grass
+  M: '#34783c', // dark tall grass
+  d: '#dec48c', // dirt road
+  D: '#c8aa74', // dark dirt speckle
+  e: '#ebd6a4', // light dirt speckle
+  E: '#9ea862', // road-to-grass border
+  w: '#ffffff', // white (flower / awning)
+  y: '#fadc5a', // yellow (flower / sign)
+  o: '#fab43c', // flower center
+  p: '#ff6e6e', // coral flower
+  t: '#24683c', // dark tree canopy
+  T: '#348848', // medium tree canopy
+  v: '#58aa5c', // light tree canopy
+  V: '#8cce78', // tree canopy highlight
+  s: '#3c7840', // ground shadow
+  k: '#6e4a2c', // dark wood / trunk
+  b: '#4088d8', // water
+  B: '#2868b4', // water shadow
+  c: '#8cc4f8', // water ripple
+  a: '#e8dcaa', // sand bank
+  u: '#aa7040', // bridge plank
+  U: '#784c28', // bridge seam
+  r: '#603c20', // bridge rail
+  W: '#fafafa', // white fence front
+  f: '#ececec', // light fence shade
+  F: '#969696', // fence shadow
+  h: '#549a50', // ledge top
+  H: '#468c48', // ledge face
+  j: '#306838', // ledge shadow
+  q: '#82828c', // rock base
+  Q: '#b0b0ba', // rock highlight
+  z: '#5c5c68', // rock shadow
+  n: '#c48c50', // light sign wood
+  R: '#d2463c', // mailbox
+  K: '#50321e', // villager hair
+  S: '#f4c8a0', // villager skin
+  O: '#dc783c', // villager tunic
+  x: '#141414', // villager eyes
 }
 
 const TILE_GRASS_A: readonly string[] = [
@@ -339,7 +339,7 @@ const TILE_NPC: readonly string[] = [
   'gggggggggggggggg',
 ]
 
-export const VILA_TILES = {
+export const VILLAGE_TILES = {
   GRASS_A: TILE_GRASS_A,
   GRASS_B: TILE_GRASS_B,
   TALL_GRASS: TILE_TALL_GRASS,
@@ -390,14 +390,14 @@ function drawHouse(
   const w = 4 * TILE_PX // 64
   const h = 3 * TILE_PX // 48
 
-  // Grama de fundo sob as bordas do telhado
+  // Background grass under roof edges
   for (let dy = 0; dy < 3; dy++) {
     for (let dx = 0; dx < 4; dx++) {
-      drawMatrix(ctx, TILE_GRASS_A, VILA_PALETTE, (tx + dx) * TILE_PX, (ty + dy) * TILE_PX)
+      drawMatrix(ctx, TILE_GRASS_A, VILLAGE_PALETTE, (tx + dx) * TILE_PX, (ty + dy) * TILE_PX)
     }
   }
 
-  // Telhado trapezoidal com telhas listradas (21 px de altura)
+  // Trapezoidal striped shingle roof (22 px tall)
   const roofH = 22
   for (let y = 0; y < roofH; y++) {
     const inset = Math.max(0, Math.floor(((roofH - 1 - y) / roofH) * 6))
@@ -405,7 +405,7 @@ function drawHouse(
     ctx.fillRect(ox + inset, oy + y, w - inset * 2, 1)
   }
 
-  // Parede creme com contorno
+  // Cream wall with outline
   const wallY = oy + roofH
   const wallH = h - roofH
   ctx.fillStyle = '#786450'
@@ -413,7 +413,7 @@ function drawHouse(
   ctx.fillStyle = '#f0e8d6'
   ctx.fillRect(ox + 3, wallY, w - 6, wallH - 1)
 
-  // Janelas azuis esquerda e direita
+  // Left and right blue windows
   const drawWindow = (wx: number, wy: number) => {
     ctx.fillStyle = '#3c4c64'
     ctx.fillRect(wx, wy, 10, 10)
@@ -425,7 +425,7 @@ function drawHouse(
   drawWindow(ox + 6, wallY + 11)
   drawWindow(ox + w - 16, wallY + 11)
 
-  // Porta de madeira alinhada com a coluna doorColOffset
+  // Wooden door aligned to doorColOffset
   const doorX = ox + doorColOffset * TILE_PX + 2
   const doorY = wallY + 11
   ctx.fillStyle = '#5c381e'
@@ -436,30 +436,47 @@ function drawHouse(
   ctx.fillRect(doorX + 8, doorY + 7, 2, 2)
 }
 
-// Letras pixeladas "LOJA" (5×7 cada)
-const LOJA_LETTERS: readonly string[] = [
-  '100000111000011001110',
-  '100001000100001010001',
-  '100001000100001010001',
-  '100001000100001011111',
-  '100001000101001010001',
-  '100001000101001010001',
-  '111100111000110010001',
+// Pixelated "SHOP" letters (4x7 each, 19x7 total)
+const STORE_LETTERS_EN: readonly string[] = [
+  '0111010010011001110',
+  '1000010010100101001',
+  '1000010010100101001',
+  '0110011110100101110',
+  '0001010010100101000',
+  '0001010010100101000',
+  '1110010010011001000',
 ]
 
-function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
+// Pixelated "LOJA" letters for pt-BR (same 19x7 grid)
+const STORE_LETTERS_PT: readonly string[] = [
+  '1000001100000100110',
+  '1000010010000101001',
+  '1000010010000101001',
+  '1000010010000101111',
+  '1000010010000101001',
+  '1000010010100101001',
+  '1111001100011001001',
+]
+
+/** Store sign letters for the given locale (pt-BR draws LOJA, everything else SHOP). */
+function storeLetters(locale: string | undefined): readonly string[] {
+  return locale?.startsWith('pt') ? STORE_LETTERS_PT : STORE_LETTERS_EN
+}
+
+function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number, locale?: string) {
+  const STORE_LETTERS = storeLetters(locale)
   const ox = tx * TILE_PX
   const oy = ty * TILE_PX
   const w = 6 * TILE_PX // 96
   const h = 4 * TILE_PX // 64
 
-  // Faixa azul superior (16 px)
+  // Blue top header band (16 px)
   ctx.fillStyle = '#466ec8'
   ctx.fillRect(ox, oy, w, 16)
   ctx.fillStyle = '#3252a0'
   ctx.fillRect(ox, oy, w, 1)
 
-  // Placa amarela "LOJA"
+  // Yellow store sign
   const signW = 54
   const signH = 12
   const signX = ox + Math.floor((w - signW) / 2)
@@ -467,20 +484,20 @@ function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillStyle = '#fadc5a'
   ctx.fillRect(signX, signY, signW, signH)
 
-  // Desenha "LOJA" em 2× de altura/largura? 21×7 cabe folgado em 54×12 (escala 2×1 ou 1×1 centralizado)
-  const textW = LOJA_LETTERS[0].length * 2
+  // Draw the sign letters centered at 2x width inside 54x12
+  const textW = STORE_LETTERS[0].length * 2
   const textX = signX + Math.floor((signW - textW) / 2)
   const textY = signY + 2
   ctx.fillStyle = '#242c54'
-  for (let y = 0; y < LOJA_LETTERS.length; y++) {
-    for (let x = 0; x < LOJA_LETTERS[y].length; x++) {
-      if (LOJA_LETTERS[y][x] === '1') {
+  for (let y = 0; y < STORE_LETTERS.length; y++) {
+    for (let x = 0; x < STORE_LETTERS[y].length; x++) {
+      if (STORE_LETTERS[y][x] === '1') {
         ctx.fillRect(textX + x * 2, textY + y, 2, 1)
       }
     }
   }
 
-  // Toldo listrado vermelho e branco (8 px)
+  // Red and white striped awning (8 px)
   const awningY = oy + 16
   for (let i = 0; i < 12; i++) {
     ctx.fillStyle = i % 2 === 0 ? '#e65050' : '#fafafa'
@@ -489,7 +506,7 @@ function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
     ctx.fillRect(ox + i * 8, awningY + 7, 8, 1)
   }
 
-  // Parede da loja
+  // Store wall
   const wallY = oy + 24
   const wallH = h - 24
   ctx.fillStyle = '#505064'
@@ -497,14 +514,14 @@ function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillStyle = '#e8e4f0'
   ctx.fillRect(ox + 2, wallY, w - 4, wallH - 1)
 
-  // Vitrine esquerda com o Console Nébula em destaque
+  // Left display window featuring the Nebula console
   const win1X = ox + 7
   const win1Y = wallY + 5
   ctx.fillStyle = '#3c3c5a'
   ctx.fillRect(win1X, win1Y, 20, 17)
   ctx.fillStyle = '#96d2fa'
   ctx.fillRect(win1X + 1, win1Y + 1, 18, 15)
-  // Mini Nébula dentro da vitrine
+  // Mini Nebula inside the window
   ctx.fillStyle = '#2e2252'
   ctx.fillRect(win1X + 5, win1Y + 4, 10, 9)
   ctx.fillStyle = '#9b5de5'
@@ -514,7 +531,7 @@ function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(win1X + 10, win1Y + 7, 1, 1)
 
-  // Vitrine direita
+  // Right display window
   const win2X = ox + w - 27
   const win2Y = wallY + 5
   ctx.fillStyle = '#3c3c5a'
@@ -524,7 +541,7 @@ function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillStyle = '#d4efff'
   ctx.fillRect(win2X + 3, win2Y + 3, 5, 3)
 
-  // Porta de vidro dupla em D = (28, 19) -> offset (DOOR.x - tx) = 2
+  // Double glass door at D = (28, 19) -> offset (DOOR.x - tx) = 2
   const doorX = ox + (DOOR.x - tx) * TILE_PX + 1
   const doorY = oy + (DOOR.y - ty) * TILE_PX + 1
   ctx.fillStyle = '#3c3c5a'
@@ -539,134 +556,137 @@ function drawShop(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
 
 const isRoadLike = (ch: string | null) => ch === '=' || ch === 'b' || ch === 'D'
 
-/** Renderiza o mapa estático completo (528×352 px) uma única vez no canvas. */
-export function renderVilaCanvas(canvas: HTMLCanvasElement, opts: { showHeroAtStart?: boolean } = {}) {
+/** Renders the complete static map (528x352 px) once onto the canvas. */
+export function renderVillageCanvas(
+  canvas: HTMLCanvasElement,
+  opts: { showHeroAtStart?: boolean; locale?: string } = {},
+) {
   canvas.width = MAP_PIXEL_W
   canvas.height = MAP_PIXEL_H
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   ctx.imageSmoothingEnabled = false
 
-  for (let y = 0; y < VILA_HEIGHT; y++) {
-    for (let x = 0; x < VILA_WIDTH; x++) {
-      const ch = VILA_MAP[y][x]
+  for (let y = 0; y < VILLAGE_HEIGHT; y++) {
+    for (let x = 0; x < VILLAGE_WIDTH; x++) {
+      const ch = VILLAGE_MAP[y][x]
       const ox = x * TILE_PX
       const oy = y * TILE_PX
       const grassTile = (x * 7 + y * 13) % 3 === 0 ? TILE_GRASS_B : TILE_GRASS_A
 
       if (ch === 'P' || ch === 'H' || ch === 'L' || ch === 'D') {
-        drawMatrix(ctx, grassTile, VILA_PALETTE, ox, oy)
+        drawMatrix(ctx, grassTile, VILLAGE_PALETTE, ox, oy)
         continue
       }
 
       switch (ch) {
         case '.':
-          drawMatrix(ctx, grassTile, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, grassTile, VILLAGE_PALETTE, ox, oy)
           break
         case ',':
-          drawMatrix(ctx, TILE_TALL_GRASS, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_TALL_GRASS, VILLAGE_PALETTE, ox, oy)
           break
         case '=':
-          drawMatrix(ctx, TILE_ROAD, VILA_PALETTE, ox, oy)
-          // Borda suave onde a estrada encontra a grama (como em camera_trilha.png)
-          ctx.fillStyle = VILA_PALETTE.E
+          drawMatrix(ctx, TILE_ROAD, VILLAGE_PALETTE, ox, oy)
+          // Soft border where road meets grass
+          ctx.fillStyle = VILLAGE_PALETTE.E
           if (!isRoadLike(tileAt(x, y - 1))) ctx.fillRect(ox, oy, TILE_PX, 1)
           if (!isRoadLike(tileAt(x, y + 1))) ctx.fillRect(ox, oy + TILE_PX - 1, TILE_PX, 1)
           if (!isRoadLike(tileAt(x - 1, y))) ctx.fillRect(ox, oy, 1, TILE_PX)
           if (!isRoadLike(tileAt(x + 1, y))) ctx.fillRect(ox + TILE_PX - 1, oy, 1, TILE_PX)
           break
         case 'f':
-          drawMatrix(ctx, TILE_FLOWERS, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_FLOWERS, VILLAGE_PALETTE, ox, oy)
           break
         case 'T':
-          drawMatrix(ctx, TILE_TREE, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_TREE, VILLAGE_PALETTE, ox, oy)
           break
         case '~':
-          drawMatrix(ctx, y === 9 ? TILE_RIVER_TOP : TILE_RIVER_BOT, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, y === 9 ? TILE_RIVER_TOP : TILE_RIVER_BOT, VILLAGE_PALETTE, ox, oy)
           break
         case 'b':
-          drawMatrix(ctx, TILE_BRIDGE, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_BRIDGE, VILLAGE_PALETTE, ox, oy)
           break
         case 'F':
-          drawMatrix(ctx, TILE_FENCE, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_FENCE, VILLAGE_PALETTE, ox, oy)
           break
         case '_':
-          drawMatrix(ctx, TILE_LEDGE, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_LEDGE, VILLAGE_PALETTE, ox, oy)
           break
         case 'r':
-          drawMatrix(ctx, TILE_ROCK, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_ROCK, VILLAGE_PALETTE, ox, oy)
           break
         case 's':
-          drawMatrix(ctx, TILE_SIGN, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_SIGN, VILLAGE_PALETTE, ox, oy)
           break
         case 'o':
-          drawMatrix(ctx, TILE_MAILBOX, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_MAILBOX, VILLAGE_PALETTE, ox, oy)
           break
         case 'n':
-          drawMatrix(ctx, TILE_NPC, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, TILE_NPC, VILLAGE_PALETTE, ox, oy)
           break
         default:
-          drawMatrix(ctx, grassTile, VILA_PALETTE, ox, oy)
+          drawMatrix(ctx, grassTile, VILLAGE_PALETTE, ox, oy)
       }
     }
   }
 
-  // Prédios multi-tile
-  drawHouse(ctx, 3, 2, '#d64840', '#a4160e', 2) // Casa do jogador (porta em x=5)
-  drawHouse(ctx, 14, 2, '#409678', '#0e6446', 2) // Casa vizinha (porta em x=16)
-  drawShop(ctx, 26, 16) // Loja (6×4, porta D em x=28, y=19)
+  // Multi-tile buildings
+  drawHouse(ctx, 3, 2, '#d64840', '#a4160e', 2) // Player house (door at x=5)
+  drawHouse(ctx, 14, 2, '#409678', '#0e6446', 2) // Neighbor house (door at x=16)
+  drawShop(ctx, 26, 16, opts.locale) // Store (6x4, door D at x=28, y=19)
 
-  // Opcional: herói parado no início (usado na visão geral do telão)
+  // Optional: hero standing at start (used in the host overview)
   if (opts.showHeroAtStart) {
     const hx = START.x * TILE_PX
     const hy = START.y * TILE_PX
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'
     ctx.fillRect(hx + 4, hy + 13, 8, 3)
-    drawMatrix(ctx, HEROI_BAIXO_A, HEROI_PALETTE, hx, hy)
+    drawMatrix(ctx, HERO_BAIXO_A, HERO_PALETTE, hx, hy)
   }
 }
 
-/** Cores simplificadas por tipo de tile para o mini-mapa da Rodada 1. */
+/** Simplified colors per tile type for the Round 1 minimap. */
 export const MINIMAP_TILE_COLORS: Readonly<Record<string, string>> = {
-  '.': '#68b860', // grama
-  ',': '#4e9c4c', // grama alta
-  f: '#68b860', // flores
-  _: '#448646', // desnível
-  '=': '#ecd396', // estrada de terra
-  b: '#c68246', // ponte de madeira
-  '~': '#3c86d8', // água / rio
-  T: '#246438', // árvore
-  F: '#68b860', // cerca
-  r: '#7c7e8a', // pedra
-  s: '#68b860', // placa
-  o: '#68b860', // caixa de correio
-  n: '#68b860', // morador
-  P: '#d84e44', // casa do jogador
-  H: '#449e82', // casa vizinha
-  L: '#4a74d4', // loja
-  D: '#ffd84d', // porta da loja em destaque
+  '.': '#68b860', // grass
+  ',': '#4e9c4c', // tall grass
+  f: '#68b860', // flowers
+  _: '#448646', // ledge
+  '=': '#ecd396', // dirt road
+  b: '#c68246', // wooden bridge
+  '~': '#3c86d8', // water / river
+  T: '#246438', // tree
+  F: '#68b860', // fence
+  r: '#7c7e8a', // rock
+  s: '#68b860', // sign
+  o: '#68b860', // mailbox
+  n: '#68b860', // villager
+  P: '#d84e44', // player house
+  H: '#449e82', // neighbor house
+  L: '#4a74d4', // store
+  D: '#ffd84d', // highlighted store door
 }
 
-/** Renderiza o mini-mapa estático simplificado (33×22 px nativos, 1 px por tile) uma única vez no canvas. */
-export function renderVilaMinimapCanvas(canvas: HTMLCanvasElement) {
-  canvas.width = VILA_WIDTH
-  canvas.height = VILA_HEIGHT
+/** Renders the simplified static minimap (33x22 native px, 1 px per tile) once onto the canvas. */
+export function renderVillageMinimapCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = VILLAGE_WIDTH
+  canvas.height = VILLAGE_HEIGHT
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   ctx.imageSmoothingEnabled = false
 
-  for (let y = 0; y < VILA_HEIGHT; y++) {
-    for (let x = 0; x < VILA_WIDTH; x++) {
-      const ch = VILA_MAP[y][x]
+  for (let y = 0; y < VILLAGE_HEIGHT; y++) {
+    for (let x = 0; x < VILLAGE_WIDTH; x++) {
+      const ch = VILLAGE_MAP[y][x]
       ctx.fillStyle = MINIMAP_TILE_COLORS[ch] ?? '#68b860'
       ctx.fillRect(x, y, 1, 1)
     }
   }
 }
 
-/* ---------- Cena 15×10 da Rodada 2 (reaproveitando tiles e estilo da R1) ---------- */
+/* ---------- Round 2 15x10 scene (reusing Round 1 tiles and style) ---------- */
 
-/** Caixa de correio com bandeirinha abaixada (16×16, fundo transparente). */
+/** Mailbox with flag down (16x16, transparent background). */
 export const MAILBOX_DOWN: readonly string[] = [
   '................',
   '................',
@@ -686,7 +706,7 @@ export const MAILBOX_DOWN: readonly string[] = [
   '................',
 ]
 
-/** Caixa de correio com bandeirinha amarela levantada ao chegar carta (16×16, fundo transparente). */
+/** Mailbox with yellow flag raised when a letter arrives (16x16, transparent background). */
 export const MAILBOX_UP: readonly string[] = [
   '..........yy....',
   '..........yy....',
@@ -712,7 +732,7 @@ function drawHouse3x2(ctx: CanvasRenderingContext2D, tx: number, ty: number, roo
   const w = 3 * TILE_PX // 48
   const h = 2 * TILE_PX // 32
 
-  // Telhado trapezoidal com telhas listradas (14 px)
+  // Trapezoidal striped shingle roof (14 px)
   const roofH = 14
   for (let y = 0; y < roofH; y++) {
     const inset = Math.max(0, Math.floor(((roofH - 1 - y) / roofH) * 5))
@@ -720,7 +740,7 @@ function drawHouse3x2(ctx: CanvasRenderingContext2D, tx: number, ty: number, roo
     ctx.fillRect(ox + inset, oy + y, w - inset * 2, 1)
   }
 
-  // Parede creme com contorno (18 px)
+  // Cream wall with outline (18 px)
   const wallY = oy + roofH
   const wallH = h - roofH
   ctx.fillStyle = '#786450'
@@ -728,7 +748,7 @@ function drawHouse3x2(ctx: CanvasRenderingContext2D, tx: number, ty: number, roo
   ctx.fillStyle = '#f0e8d6'
   ctx.fillRect(ox + 3, wallY, w - 6, wallH - 1)
 
-  // Janela azul à esquerda
+  // Left blue window
   const wx = ox + 7
   const wy = wallY + 4
   ctx.fillStyle = '#3c4c64'
@@ -738,7 +758,7 @@ function drawHouse3x2(ctx: CanvasRenderingContext2D, tx: number, ty: number, roo
   ctx.fillStyle = '#b8e2ff'
   ctx.fillRect(wx + 2, wy + 2, 2, 2)
 
-  // Porta de madeira à direita da janela
+  // Wooden door to the right of the window
   const doorX = ox + 20
   const doorY = wallY + 4
   ctx.fillStyle = '#5c381e'
@@ -749,19 +769,20 @@ function drawHouse3x2(ctx: CanvasRenderingContext2D, tx: number, ty: number, roo
   ctx.fillRect(doorX + 6, doorY + 6, 2, 2)
 }
 
-function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
+function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number, locale?: string) {
+  const STORE_LETTERS = storeLetters(locale)
   const ox = tx * TILE_PX
   const oy = ty * TILE_PX
   const w = 4 * TILE_PX // 64
   const h = 3 * TILE_PX // 48
 
-  // Faixa azul superior (12 px)
+  // Blue top band (12 px)
   ctx.fillStyle = '#466ec8'
   ctx.fillRect(ox, oy, w, 12)
   ctx.fillStyle = '#3252a0'
   ctx.fillRect(ox, oy, w, 1)
 
-  // Placa amarela "LOJA" usando as mesmas letras pixeladas da R1
+  // Yellow store sign using the same pixel letters as Round 1
   const signW = 28
   const signH = 9
   const signX = ox + Math.floor((w - signW) / 2)
@@ -769,19 +790,19 @@ function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillStyle = '#fadc5a'
   ctx.fillRect(signX, signY, signW, signH)
 
-  const textW = LOJA_LETTERS[0].length
+  const textW = STORE_LETTERS[0].length
   const textX = signX + Math.floor((signW - textW) / 2)
   const textY = signY + 1
   ctx.fillStyle = '#242c54'
-  for (let y = 0; y < LOJA_LETTERS.length; y++) {
-    for (let x = 0; x < LOJA_LETTERS[y].length; x++) {
-      if (LOJA_LETTERS[y][x] === '1') {
+  for (let y = 0; y < STORE_LETTERS.length; y++) {
+    for (let x = 0; x < STORE_LETTERS[y].length; x++) {
+      if (STORE_LETTERS[y][x] === '1') {
         ctx.fillRect(textX + x, textY + y, 1, 1)
       }
     }
   }
 
-  // Toldo listrado vermelho e branco (7 px)
+  // Red and white striped awning (7 px)
   const awningY = oy + 12
   for (let i = 0; i < 8; i++) {
     ctx.fillStyle = i % 2 === 0 ? '#e65050' : '#fafafa'
@@ -790,7 +811,7 @@ function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
     ctx.fillRect(ox + i * 8, awningY + 6, 8, 1)
   }
 
-  // Parede da loja (29 px)
+  // Store wall (29 px)
   const wallY = oy + 19
   const wallH = h - 19
   ctx.fillStyle = '#505064'
@@ -798,7 +819,7 @@ function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillStyle = '#e8e4f0'
   ctx.fillRect(ox + 2, wallY, w - 4, wallH - 1)
 
-  // Vitrine esquerda com o mini Console Nébula
+  // Left display window with mini Nebula console
   const win1X = ox + 5
   const win1Y = wallY + 5
   ctx.fillStyle = '#3c3c5a'
@@ -814,7 +835,7 @@ function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(win1X + 8, win1Y + 6, 1, 1)
 
-  // Porta de vidro dupla no centro (alinhada com R2_SHOP_DOOR.x = 8)
+  // Center double glass door (aligned with R2_SHOP_DOOR.x = 8)
   const doorX = ox + 25
   const doorY = wallY + 11
   ctx.fillStyle = '#3c3c5a'
@@ -826,7 +847,7 @@ function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
   ctx.fillRect(doorX + 2, doorY + 2, 2, 3)
   ctx.fillRect(doorX + 9, doorY + 2, 2, 3)
 
-  // Vitrine direita
+  // Right display window
   const win2X = ox + 43
   const win2Y = wallY + 5
   ctx.fillStyle = '#3c3c5a'
@@ -839,8 +860,8 @@ function drawShop4x3(ctx: CanvasRenderingContext2D, tx: number, ty: number) {
 
 const isR2RoadOrShop = (ch: string | null) => ch === '=' || ch === 'L'
 
-/** Renderiza o fundo estático 15×10 (240×160 px) da Rodada 2 uma única vez no canvas. */
-export function renderVilaR2Canvas(canvas: HTMLCanvasElement) {
+/** Renders the static 15x10 Round 2 background (240x160 px) once onto the canvas. */
+export function renderVillageR2Canvas(canvas: HTMLCanvasElement, locale?: string) {
   canvas.width = R2_PIXEL_W
   canvas.height = R2_PIXEL_H
   const ctx = canvas.getContext('2d')
@@ -855,16 +876,16 @@ export function renderVilaR2Canvas(canvas: HTMLCanvasElement) {
       const grassTile = (x * 7 + y * 13) % 3 === 0 ? TILE_GRASS_B : TILE_GRASS_A
 
       if (ch === 'T') {
-        drawMatrix(ctx, TILE_TREE, VILA_PALETTE, ox, oy)
+        drawMatrix(ctx, TILE_TREE, VILLAGE_PALETTE, ox, oy)
       } else if (ch === '=') {
-        drawMatrix(ctx, TILE_ROAD, VILA_PALETTE, ox, oy)
-        ctx.fillStyle = VILA_PALETTE.E
+        drawMatrix(ctx, TILE_ROAD, VILLAGE_PALETTE, ox, oy)
+        ctx.fillStyle = VILLAGE_PALETTE.E
         if (!isR2RoadOrShop(r2TileAt(x, y - 1))) ctx.fillRect(ox, oy, TILE_PX, 1)
         if (!isR2RoadOrShop(r2TileAt(x, y + 1))) ctx.fillRect(ox, oy + TILE_PX - 1, TILE_PX, 1)
         if (!isR2RoadOrShop(r2TileAt(x - 1, y))) ctx.fillRect(ox, oy, 1, TILE_PX)
         if (!isR2RoadOrShop(r2TileAt(x + 1, y))) ctx.fillRect(ox + TILE_PX - 1, oy, 1, TILE_PX)
       } else {
-        drawMatrix(ctx, grassTile, VILA_PALETTE, ox, oy)
+        drawMatrix(ctx, grassTile, VILLAGE_PALETTE, ox, oy)
       }
     }
   }
@@ -872,5 +893,5 @@ export function renderVilaR2Canvas(canvas: HTMLCanvasElement) {
   for (const house of R2_HOUSES) {
     drawHouse3x2(ctx, house.tx, house.ty, house.roofMain, house.roofStripe)
   }
-  drawShop4x3(ctx, 6, 4)
+  drawShop4x3(ctx, 6, 4, locale)
 }

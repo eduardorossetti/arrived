@@ -19,16 +19,16 @@ import {
   r2TileAt,
   r3TargetHousesForEvent,
   visibleR2Letters,
-} from './vilaR2'
+} from './villageR2'
 
-describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () => {
-  it('tem mapa exato 15×10 com loja, 5 casas vizinhas, casa do jogador, caixa e herói nas posições da spec', () => {
+describe('vilaR2.ts — 15x10 scene and deterministic Round 2 state', () => {
+  it('has an exact 15x10 map with store, 5 neighbor houses, player house, mailbox, and hero in spec positions', () => {
     expect(R2_MAP).toHaveLength(R2_HEIGHT)
     for (const row of R2_MAP) {
       expect(row).toHaveLength(R2_WIDTH)
     }
 
-    // Borda de árvores
+    // Tree border
     for (let x = 0; x < R2_WIDTH; x++) {
       expect(r2TileAt(x, 0)).toBe('T')
       expect(r2TileAt(x, R2_HEIGHT - 1)).toBe('T')
@@ -38,14 +38,14 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
       expect(r2TileAt(R2_WIDTH - 1, y)).toBe('T')
     }
 
-    // Loja 4×3 em (6..9, 4..6)
+    // 4x3 store at (6..9, 4..6)
     for (let y = 4; y <= 6; y++) {
       for (let x = 6; x <= 9; x++) {
         expect(r2TileAt(x, y)).toBe('L')
       }
     }
 
-    // 5 casas vizinhas + 1 casa do jogador (todas 3×2 e telhados distintos)
+    // 5 neighbor houses + 1 player house (all 3x2 with distinct roofs)
     expect(R2_HOUSES).toHaveLength(6)
     const neighbors = R2_HOUSES.filter((h) => h.kind === 'neighbor')
     const players = R2_HOUSES.filter((h) => h.kind === 'player')
@@ -62,7 +62,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
       }
     }
 
-    // Herói em (9,7) sobre grama e caixa de correio em (9,8)
+    // Hero at (9,7) on grass and mailbox at (9,8)
     expect(R2_HERO_POS).toEqual({ x: 9, y: 7 })
     expect(r2TileAt(R2_HERO_POS.x, R2_HERO_POS.y)).toBe('.')
     expect(R2_MAILBOX_POS).toEqual({ x: 9, y: 8 })
@@ -71,7 +71,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     expect(r2TileAt(R2_WIDTH, 0)).toBeNull()
   })
 
-  it('filtra cartas visíveis num instante (mais recente em cima) e oculta tudo enquanto aguardando', () => {
+  it('filters visible letters at a timestamp (newest first) and hides all while waiting', () => {
     const schedule = buildR2Schedule('SALA2', 'seed-2026', 40)
     const first = schedule.events[0]
     const third = schedule.events[2]
@@ -83,7 +83,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     expect(visibleR2Letters(schedule, schedule.durationMs)).toHaveLength(12)
   })
 
-  it('calcula arco parabólico começando na origem, subindo no meio e pousando no destino', () => {
+  it('computes parabolic arc starting at origin, peaking mid-flight, and landing on target', () => {
     const from = R2_SHOP_DOOR
     const to = R2_HOUSES[0].target
     const p0 = arcPosition(from, to, 0)
@@ -96,13 +96,13 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     expect(pMid.y).toBeLessThan((from.y + to.y) / 2)
   })
 
-  it('anima 6 envelopes em voo antes de ev.atMs e dispara balões QUE?! e bandeirinha ao chegar', () => {
+  it('animates 6 envelopes in flight before ev.atMs and triggers WHAT?! bubbles and flag on arrival', () => {
     const schedule = buildR2Schedule('SALA2', 'seed-2026', 40)
     const ev = schedule.events[0]
     const launch = envelopeLaunchMs(ev)
     expect(ev.atMs - launch).toBe(R2_FLIGHT_MS)
 
-    // Antes do lançamento: nenhum envelope nem balão
+    // Before launch: no envelopes or bubbles
     const before = computeR2SceneState(schedule, launch - 10)
     expect(before.envelopes).toHaveLength(0)
     expect(before.hasActiveFlight).toBe(false)
@@ -111,7 +111,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     expect(before.sentCount).toBe(0)
     expect(before.arrivedCount).toBe(0)
 
-    // Meio do voo: 6 envelopes saindo da loja, sem balões ainda
+    // Mid-flight: 6 envelopes leaving the store, no bubbles yet
     const mid = computeR2SceneState(schedule, launch + R2_FLIGHT_MS / 2)
     expect(mid.envelopes).toHaveLength(6)
     expect(mid.hasActiveFlight).toBe(true)
@@ -121,7 +121,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     expect(mid.bubbles).toHaveLength(0)
     expect(mid.mailboxFlagUp).toBe(false)
 
-    // No instante da chegada: 5 balões "QUE?!", bandeirinha levantada, carta visível no DialogBox
+    // On arrival: 5 "WHAT?!" bubbles, raised flag, letter visible in DialogBox
     const arrival = computeR2SceneState(schedule, ev.atMs)
     expect(arrival.arrivedCount).toBe(1)
     expect(arrival.latestIndex).toBe(1)
@@ -130,7 +130,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     expect(arrival.mailboxFlagUp).toBe(true)
     expect(arrival.heroReacting).toBe(true)
 
-    // Após R2_BUBBLE_MS: balões somem e bandeirinha abaixa
+    // After R2_BUBBLE_MS: bubbles clear and flag lowers
     const afterBubble = computeR2SceneState(schedule, ev.atMs + R2_BUBBLE_MS)
     if (schedule.events[1].atMs > ev.atMs + R2_BUBBLE_MS) {
       expect(afterBubble.bubbles).toHaveLength(0)
@@ -138,7 +138,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     }
   })
 
-  it('trata a carta do Nébula com a mesma animação das demais (5 balões QUE?! e 6 envelopes)', () => {
+  it('animates the Nebula letter identically to all others (5 bubbles and 6 envelopes)', () => {
     const schedule = buildR2Schedule('SALA2', 'seed-2026', 40)
     const nebula = schedule.events.find((e) => e.product.id === TARGET_PRODUCT_ID)!
     const nebulaIdx = schedule.events.findIndex((e) => e.id === nebula.id)
@@ -153,7 +153,7 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
     expect(landed.mailboxFlagUp).toBe(true)
   })
 
-  it('respeita prefers-reduced-motion: sem voo prévio, envelopes pousam direto na porta das casas', () => {
+  it('respects prefers-reduced-motion: skips flight and lands envelopes directly on houses', () => {
     const schedule = buildR2Schedule('SALA2', 'seed-2026', 40)
     const ev = schedule.events[0]
 
@@ -176,8 +176,8 @@ describe('vilaR2.ts — cena 15×10 e estado determinístico da Rodada 2', () =>
   })
 })
 
-describe('vilaR2.ts — Rodada 3 ("Assinatura") na mesma vila 15×10', () => {
-  it('atribui de forma determinística os 5 produtos não-Nébula do mapa às 5 casas vizinhas', () => {
+describe('vilaR2.ts — Round 3 ("Subscription") in the same 15x10 village', () => {
+  it('deterministically assigns the 5 non-Nebula map products to the 5 neighbor houses', () => {
     const s1 = buildR3Schedule('SALA3', 'seed-r3', 40)
     const s2 = buildR3Schedule('SALA3', 'seed-r3', 40)
     const subs1 = assignR3NeighborSubscriptions(s1.houseCatalog)
@@ -196,25 +196,25 @@ describe('vilaR2.ts — Rodada 3 ("Assinatura") na mesma vila 15×10', () => {
     expect(s1.catalog.length).toBeGreaterThan(s1.houseCatalog.length)
   })
 
-  it('envia envelope apenas para as casas assinantes de cada produto (respeitando instante da assinatura)', () => {
+  it('sends envelopes only to houses subscribed to each product (respecting subscription time)', () => {
     const schedule = buildR3Schedule('SALA3', 'seed-r3', 40)
     const neighborSubs = assignR3NeighborSubscriptions(schedule.houseCatalog)
     const nebulaEv = schedule.events.find((e) => e.product.id === TARGET_PRODUCT_ID)!
     const otherEv = schedule.events.find((e) => e.product.id !== TARGET_PRODUCT_ID)!
     const expectedNeighbor = neighborSubs.find((n) => n.product.id === otherEv.product.id)!
 
-    // Jogador assinou Nébula antes do início
+    // Player subscribed to Nebula before start
     const nebulaSub = { id: TARGET_PRODUCT_ID, atMs: 0 }
     expect(r3TargetHousesForEvent(otherEv, neighborSubs, nebulaSub).map((h) => h.id)).toEqual([
       expectedNeighbor.houseId,
     ])
     expect(r3TargetHousesForEvent(nebulaEv, neighborSubs, nebulaSub).map((h) => h.id)).toEqual(['player'])
 
-    // Jogador sem assinatura: vizinhos recebem, Nébula não vai para ninguém
+    // Player without subscription: neighbors still receive, Nebula goes to nobody
     expect(r3TargetHousesForEvent(otherEv, neighborSubs, null).map((h) => h.id)).toEqual([expectedNeighbor.houseId])
     expect(r3TargetHousesForEvent(nebulaEv, neighborSubs, null)).toEqual([])
 
-    // Jogador assinou o mesmo produto de uma casa vizinha: ambos recebem
+    // Player subscribed to the same product as a neighbor: both receive
     const sameAsNeighbor = { id: otherEv.product.id, atMs: 0 }
     expect(r3TargetHousesForEvent(otherEv, neighborSubs, sameAsNeighbor).map((h) => h.id)).toEqual([
       expectedNeighbor.houseId,
@@ -222,69 +222,69 @@ describe('vilaR2.ts — Rodada 3 ("Assinatura") na mesma vila 15×10', () => {
     ])
     expect(r3TargetHousesForEvent(nebulaEv, neighborSubs, sameAsNeighbor)).toEqual([])
 
-    // Jogador assinou DEPOIS da chegada (sem desacoplamento de tempo): não recebe
+    // Player subscribed AFTER arrival (no time decoupling): does not receive
     const tooLate = { id: TARGET_PRODUCT_ID, atMs: nebulaEv.atMs + 100 }
     expect(r3TargetHousesForEvent(nebulaEv, neighborSubs, tooLate)).toEqual([])
   })
 
-  it('anima 1 envelope dirigido por chegada com balão "OBA!" só na vizinha certa e sem acionar caixa do jogador', () => {
+  it('animates 1 targeted envelope per arrival with a "YAY!" bubble only on the matching house', () => {
     const schedule = buildR3Schedule('SALA3', 'seed-r3', 40)
     const otherEv = schedule.events.find((e) => e.product.id !== TARGET_PRODUCT_ID)!
     const neighborSubs = assignR3NeighborSubscriptions(schedule.houseCatalog)
     const expectedNeighbor = neighborSubs.find((n) => n.product.id === otherEv.product.id)!
     const playerSub = { id: TARGET_PRODUCT_ID, atMs: 0 }
 
-    // Aguardando início: ícones das 5 vizinhas + ícone do jogador já visíveis, sem envelopes nem balões
+    // Waiting to start: icons for 5 neighbors + player visible, no envelopes or bubbles
     const waitingState = computeR3SceneState(schedule, otherEv.atMs, { waiting: true, playerSub })
     expect(waitingState.houseIcons).toHaveLength(6)
     expect(waitingState.envelopes).toHaveLength(0)
     expect(waitingState.bubbles).toHaveLength(0)
     expect(waitingState.notifiedCount).toBe(0)
 
-    // Meio do voo de um produto de vizinho: 1 único envelope para a casa correspondente
+    // Mid-flight of a neighbor product: 1 single envelope to the matching house
     const mid = computeR3SceneState(schedule, envelopeLaunchMs(otherEv) + R2_FLIGHT_MS / 2, { playerSub })
     const midForEvent = mid.envelopes.filter((e) => e.eventId === otherEv.id)
     expect(midForEvent).toHaveLength(1)
     expect(midForEvent[0].houseId).toBe(expectedNeighbor.houseId)
     expect(mid.activeTrails.filter((t) => t.key.startsWith(`${otherEv.id}:`))).toHaveLength(1)
 
-    // Chegada do produto do vizinho: 1 balão "OBA!" só naquela casa; jogador não é afetado se Nébula ainda não chegou
+    // Neighbor product arrives: 1 "YAY!" bubble on that house only; player unaffected if Nebula has not arrived
     const arrived = computeR3SceneState(schedule, otherEv.atMs, { playerSub })
     const eventBubbles = arrived.bubbles.filter((b) => b.eventId === otherEv.id)
     expect(eventBubbles).toHaveLength(1)
     expect(eventBubbles[0].houseId).toBe(expectedNeighbor.houseId)
-    expect(eventBubbles[0].text).toBe('OBA!')
+    expect(eventBubbles[0].text).toBe('YAY!')
     if (otherEv.atMs < schedule.nebulaAtMs) {
       expect(arrived.mailboxFlagUp).toBe(false)
       expect(arrived.heroReacting).toBe(false)
     }
   })
 
-  it('levanta a bandeirinha e reage quando chega o produto assinado pelo jogador, e conta avisos dirigidos no telão', () => {
+  it('raises the flag and reacts when the player-subscribed product arrives, counting targeted alerts on host', () => {
     const schedule = buildR3Schedule('SALA3', 'seed-r3', 40)
     const nebulaEv = schedule.events.find((e) => e.product.id === TARGET_PRODUCT_ID)!
     const playerSub = { id: TARGET_PRODUCT_ID, atMs: 0 }
 
-    // Durante voo do Nébula: 1 envelope voando para a caixa do jogador
+    // Mid-flight of Nebula: 1 envelope flying to player's mailbox
     const midNebula = computeR3SceneState(schedule, envelopeLaunchMs(nebulaEv) + R2_FLIGHT_MS / 2, { playerSub })
     const envForNebula = midNebula.envelopes.filter((e) => e.eventId === nebulaEv.id)
     expect(envForNebula).toHaveLength(1)
     expect(envForNebula[0].houseId).toBe('player')
 
-    // Ao chegar no modo aluno: bandeirinha levanta e herói reage (sem balões nas vizinhas)
+    // Arrival in student mode: flag rises and hero reacts (no neighbor bubbles)
     const atNebulaStudent = computeR3SceneState(schedule, nebulaEv.atMs, { playerSub, showPlayerBubble: false })
     expect(atNebulaStudent.mailboxFlagUp).toBe(true)
     expect(atNebulaStudent.heroReacting).toBe(true)
     expect(atNebulaStudent.bubbles.filter((b) => b.eventId === nebulaEv.id)).toHaveLength(0)
 
-    // Ao chegar no modo telão (showPlayerBubble): casa do jogador também mostra "OBA!"
+    // Arrival in host mode (showPlayerBubble): player house also shows "YAY!"
     const atNebulaHost = computeR3SceneState(schedule, nebulaEv.atMs, { playerSub, showPlayerBubble: true })
     const nebulaBubbles = atNebulaHost.bubbles.filter((b) => b.eventId === nebulaEv.id)
     expect(nebulaBubbles).toHaveLength(1)
     expect(nebulaBubbles[0].houseId).toBe('player')
-    expect(nebulaBubbles[0].text).toBe('OBA!')
+    expect(nebulaBubbles[0].text).toBe('YAY!')
 
-    // Fim da rodada: no telão foram 6 avisos enviados (1 por assinante); sem assinatura do jogador são 5
+    // End of round: host sent 6 targeted alerts (1 per subscriber); without player subscription it is 5
     const endHost = computeR3SceneState(schedule, schedule.durationMs, { playerSub, showPlayerBubble: true })
     expect(endHost.notifiedCount).toBe(6)
     expect(endHost.mailboxFlagUp).toBe(true)
@@ -295,7 +295,7 @@ describe('vilaR2.ts — Rodada 3 ("Assinatura") na mesma vila 15×10', () => {
     expect(endNoSub.houseIcons).toHaveLength(5)
   })
 
-  it('respeita prefers-reduced-motion na R3: sem voo prévio, envelope pousa só na casa assinante', () => {
+  it('respects prefers-reduced-motion in R3: skips flight and lands envelope only on subscribed house', () => {
     const schedule = buildR3Schedule('SALA3', 'seed-r3', 40)
     const nebulaEv = schedule.events.find((e) => e.product.id === TARGET_PRODUCT_ID)!
     const playerSub = { id: TARGET_PRODUCT_ID, atMs: 0 }

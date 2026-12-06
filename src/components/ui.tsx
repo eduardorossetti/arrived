@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import QRCode from 'qrcode'
 
@@ -15,34 +16,36 @@ export function Timer({
   paused?: boolean
   waiting?: boolean
 }) {
+  const { t } = useTranslation('common')
   if (remaining === null || total === null) return null
   const s = Math.ceil(remaining)
   const label = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   const state = s === 0 ? 'timer-done' : paused ? 'timer-paused' : s <= 10 ? 'timer-low' : ''
   return (
     <div className={`timer ${state}`} role="timer" aria-live="off">
-      {paused && s > 0 && <span className="timer-badge">{waiting ? 'Aguardando início' : '⏸ Pausado'}</span>}
+      {paused && s > 0 && <span className="timer-badge">{waiting ? t('timer_waiting') : t('timer_paused')}</span>}
       <div className="timer-bar">
         <div className="timer-fill" style={{ width: `${Math.min(100, (total > 0 ? remaining / total : 0) * 100)}%` }} />
       </div>
-      <span className="timer-label">{s === 0 ? 'Tempo esgotado' : label}</span>
+      <span className="timer-label">{s === 0 ? t('timer_up') : label}</span>
     </div>
   )
 }
 
 export function QR({ value, size = 220 }: { value: string; size?: number }) {
+  const { t } = useTranslation('common')
   const [src, setSrc] = useState('')
   useEffect(() => {
     QRCode.toDataURL(value, { margin: 1, width: size * 2, color: { dark: '#14213d', light: '#ffffff' } }).then(setSrc)
   }, [value, size])
   return (
     <div className="qr" style={{ width: `min(${size}px, 25dvh)`, aspectRatio: '1' }}>
-      {src && <img src={src} alt={`QR code para ${value}`} width={size} height={size} />}
+      {src && <img src={src} alt={t('qr_alt', { value })} width={size} height={size} />}
     </div>
   )
 }
 
-/** Painel de conteúdo da tela. */
+/** Main screen content panel. */
 export function Sheet({
   kicker,
   title,
@@ -64,13 +67,16 @@ export function Sheet({
 }
 
 export function BloomRail({ phase }: { phase: string }) {
+  const { t } = useTranslation('common')
   return (
-    <nav className="bloom-rail" aria-label="Percurso de Bloom">
+    <nav className="bloom-rail" aria-label={t('bloom_progress_aria')}>
       <ol>
         {bloomProgress(phase).map((b, i) => (
           <li key={b.level} className={`bloom-${b.state}`} aria-current={b.state === 'current' ? 'step' : undefined}>
-            <span aria-hidden>{b.state === 'done' ? '✓' : i + 1}</span> {b.level}
-            <small>{b.state === 'done' ? 'Concluído' : b.state === 'current' ? 'Em atividade' : 'A seguir'}</small>
+            <span aria-hidden>{b.state === 'done' ? '✓' : i + 1}</span> {t(`phases:bloom.${b.level}`)}
+            <small>
+              {b.state === 'done' ? t('bloom_done') : b.state === 'current' ? t('bloom_active') : t('bloom_next')}
+            </small>
           </li>
         ))}
       </ol>
@@ -107,12 +113,13 @@ export function Bar({
   )
 }
 
-export function Counter({ done, total, label = 'enviaram' }: { done: number; total: number; label?: string }) {
+export function Counter({ done, total, label }: { done: number; total: number; label?: string }) {
+  const { t } = useTranslation('common')
   return (
     <div className="counter">
       <strong>{done}</strong>
-      <span>de {total}</span>
-      <small>{label}</small>
+      <span>{t('of_total', { total })}</span>
+      <small>{label ?? t('submitted')}</small>
     </div>
   )
 }

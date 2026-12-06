@@ -1,20 +1,18 @@
-/** Chave de comparação: ignora caixa, acentos e espaços extras ("Sequência" = "sequencia"). */
+/** Comparison key: ignores case, diacritics, and extra whitespace. */
 export function normalizeWord(value: unknown): string {
   return typeof value === 'string'
-    ? value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g, ' ')
+    ? value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en').trim().replace(/\s+/g, ' ')
     : ''
 }
 
-/** Forma exibida: mantém os acentos, só uniformiza caixa e espaços ("Sequência" → "sequência"). */
+/** Display form: preserves diacritics while normalizing case and whitespace. */
 function displayWord(value: string): string {
-  return value.normalize('NFC').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g, ' ')
+  return value.normalize('NFC').toLocaleLowerCase('en').trim().replace(/\s+/g, ' ')
 }
 
-const hasAccent = (word: string) => word.normalize('NFD') !== word.normalize('NFD').replace(/\p{M}/gu, '')
-
 /**
- * Agrupa as respostas pela chave sem acento, mas exibe cada grupo com acento sempre que alguém o escreveu
- * assim (a forma correta em português); entre grafias equivalentes, vence a mais usada e depois a alfabética.
+ * Groups answers by their diacritic-stripped key. The canonical label for each group is
+ * the most frequent spelling, breaking ties alphabetically using English collation.
  */
 export function countWords(values: unknown[]): { word: string; count: number }[] {
   const groups = new Map<string, { count: number; variants: Map<string, number> }>()
@@ -29,10 +27,8 @@ export function countWords(values: unknown[]): { word: string; count: number }[]
   }
   return [...groups.values()]
     .map(({ count, variants }) => {
-      const [word] = [...variants].sort(
-        ([a, na], [b, nb]) => Number(hasAccent(b)) - Number(hasAccent(a)) || nb - na || a.localeCompare(b, 'pt-BR'),
-      )[0]
+      const [word] = [...variants].sort(([a, na], [b, nb]) => nb - na || a.localeCompare(b, 'en'))[0]
       return { word, count }
     })
-    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, 'pt-BR'))
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, 'en'))
 }

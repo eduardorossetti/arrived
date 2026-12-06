@@ -1,67 +1,78 @@
 import { describe, expect, it } from 'vitest'
 
-import { APOIO_PROFESSOR, ESTACAO2, FALAS } from './content'
+import { translate } from '../i18n'
+import { localizedCrib, localizedStation2 } from '../i18n/lesson'
 
-describe('ESTACAO2 seção 2 na íntegra', () => {
-  it('expõe enunciado de leitura da seção e fonte JCR', () => {
-    expect(ESTACAO2.enunciado).toBe(
-      'Leia a seção 2 do artigo (texto original; use o botão para traduzir, se precisar) e responda.',
+const STATION2_COPY = localizedStation2()
+const CRIB = localizedCrib()
+const cue = (phase: string) => translate(`host:cues.${phase}`)
+
+describe('Station 2 unabridged Section 2', () => {
+  it('exposes the Section 2 reading prompt and JCR source label', () => {
+    expect(STATION2_COPY.prompt).toBe('Read Section 2 of the paper and answer below.')
+    expect(STATION2_COPY.paper.sourceLabel).toBe('Source (ACM Computing Surveys, JCR)')
+  })
+
+  it('includes all 9 paragraphs of Section 2 and flags the decoupling ones', () => {
+    expect(STATION2_COPY.excerpt.local).toBe(
+      'Section 2 — The Basic Interaction Scheme (pp. 2–4 of the authors’ version), unabridged',
     )
-    expect(ESTACAO2.artigo.fonteRotulo).toBe('Fonte (ACM Computing Surveys, JCR)')
-  })
-
-  it('traz a seção 2 inteira em 9 parágrafos com tradução livre', () => {
-    expect(ESTACAO2.trecho.local).toBe(
-      'Seção 2 — The Basic Interaction Scheme (p. 2–4 da versão dos autores), na íntegra',
-    )
-    expect(ESTACAO2.trecho.paragrafos).toHaveLength(9)
-    expect(ESTACAO2.trecho.paragrafos[0]?.original).toMatch(/^The publish\/subscribe interaction paradigm/)
-    expect(ESTACAO2.trecho.paragrafos[0]?.traducao).toMatch(/^O paradigma de interação publish\/subscribe/)
-    expect(ESTACAO2.trecho.paragrafos[4]?.original).toMatch(/^— Space decoupling/)
-    expect(ESTACAO2.trecho.paragrafos[5]?.original).toMatch(/^— Time decoupling/)
-    expect(ESTACAO2.trecho.paragrafos[6]?.original).toMatch(/^— Synchronization decoupling/)
-    expect(ESTACAO2.trecho.paragrafos[8]?.traducao).toMatch(/^Classificações complementares/)
-  })
-
-  it('mantém pergunta única, opções e gabarito da pesquisa', () => {
-    expect(ESTACAO2.pergunta).toBe(
-      'Pelas definições da seção 2, quais formas de desacoplamento a assinatura da rodada 3 garantiu na prática?',
-    )
-    expect(ESTACAO2.gabarito).toEqual(['espaco', 'sincronizacao'])
-    expect(ESTACAO2.opcoes.map((o) => o.id)).toEqual(['espaco', 'tempo', 'sincronizacao', 'desempenho', 'seguranca'])
-  })
-
-  it('atualiza a fala do professor para a seção 2 na íntegra e pergunta única', () => {
-    expect(FALAS.e2).toMatch(/seção 2/i)
-    expect(FALAS.e2).toMatch(/íntegra|integra/i)
-    expect(FALAS.e2).toMatch(/formas de desacoplamento a assinatura da rodada 3 garantiu na prática/i)
-    expect(FALAS.e2).not.toMatch(/três formas de desacoplamento do artigo e quais delas/i)
-    expect(FALAS.e2).not.toMatch(/vejam o resumo e a seção 2/i)
-  })
-
-  it('dá ao professor um exemplo de código por rodada no diagnóstico', () => {
-    const blocos = APOIO_PROFESSOR.diagnostico ?? []
-    expect(blocos.map((b) => b.titulo)).toEqual([
-      'Mecanismo — lista, inscrição e aviso',
-      'Rodada 1 — ficar perguntando',
-      'Rodada 2 — avisar todo mundo',
-      'Rodada 3 — assinar e ser chamado',
+    expect(STATION2_COPY.excerpt.paragraphs).toHaveLength(9)
+    expect(STATION2_COPY.excerpt.paragraphs[0].text).toMatch(/^The publish\/subscribe interaction paradigm/)
+    expect(STATION2_COPY.excerpt.paragraphs[4].text).toMatch(/^— Space decoupling/)
+    expect(STATION2_COPY.excerpt.paragraphs[5].text).toMatch(/^— Time decoupling/)
+    expect(STATION2_COPY.excerpt.paragraphs[6].text).toMatch(/^— Synchronization decoupling/)
+    expect(STATION2_COPY.excerpt.paragraphs[8].text).toMatch(/^Complementary classifications/)
+    expect(STATION2_COPY.excerpt.paragraphs.filter((p) => p.highlight).map((p) => p.text.slice(0, 8))).toEqual([
+      '— Space ',
+      '— Time d',
+      '— Synchr',
     ])
-    expect(blocos[0]?.nota).toMatch(/subscribe e unsubscribe/)
-    expect(blocos[0]?.codigo).toMatch(/notify\(\)/)
-    expect(blocos[1]?.codigo).toMatch(/consultarStatus/)
-    expect(blocos[2]?.codigo).toMatch(/todosOsClientes/)
-    expect(blocos[3]?.codigo).toMatch(/assinante\.update/)
-    expect(FALAS.e2_resultado).toMatch(/não ficou guardado/)
-    expect(FALAS.e2_resultado).toMatch(/formas de desacoplamento/)
+  })
+
+  it('keeps the single research question, options, and answer key', () => {
+    expect(STATION2_COPY.question).toBe(
+      'According to the definitions in Section 2, which forms of decoupling did the Round 3 subscription guarantee in practice?',
+    )
+    expect(STATION2_COPY.answerKey).toEqual(['space', 'synchronization'])
+    expect(STATION2_COPY.options.map((o) => o.id)).toEqual([
+      'space',
+      'time',
+      'synchronization',
+      'performance',
+      'security',
+    ])
+  })
+
+  it('matches the instructor cue to Section 2 in full and the single question', () => {
+    expect(cue('e2')).toMatch(/section 2/i)
+    expect(cue('e2')).toMatch(/in full/i)
+    expect(cue('e2')).toMatch(/forms of decoupling did the Round 3 subscription guarantee in practice/i)
+  })
+
+  it('provides the instructor with a code example per round during theory', () => {
+    const blocks = CRIB.diagnosis ?? []
+    expect(blocks.map((b) => b.title)).toEqual([
+      'Mechanism — list, subscription, and notification',
+      'Round 1 — keep asking',
+      'Round 2 — notify everyone',
+      'Round 3 — subscribe and get called',
+    ])
+    expect(blocks[0]?.note).toMatch(/subscribe and unsubscribe/)
+    expect(blocks[0]?.code).toMatch(/notify\(\)/)
+    expect(blocks[1]?.code).toMatch(/checkStatus/)
+    expect(blocks[2]?.code).toMatch(/allCustomers/)
+    expect(blocks[3]?.code).toMatch(/subscriber\.update/)
+    expect(cue('e2_result')).toMatch(/not stored/)
+    expect(cue('e2_result')).toMatch(/forms of decoupling/)
   })
 })
 
-describe('revelação no painel do professor', () => {
-  it('resume os papéis do código para a explicação', () => {
-    const nota = APOIO_PROFESSOR.mural?.[0]?.nota ?? ''
-    expect(nota).toMatch(/subscribe/)
-    expect(nota).toMatch(/setRoom/)
-    expect(nota).toMatch(/publicadora/)
+describe('platform reveal in instructor console', () => {
+  it('summarizes the code roles for the explanation', () => {
+    const note = CRIB.fair?.[0]?.note ?? ''
+    expect(note).toMatch(/subscribe/)
+    expect(note).toMatch(/setRoom/)
+    expect(note).toMatch(/publisher/)
   })
 })

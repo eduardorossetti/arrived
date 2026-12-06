@@ -1,7 +1,7 @@
-// Sprites 100% originais em pixel art (matrizes 16×16 e 24×24) para o jogo "Chegou?".
-// '.' representa transparência; demais letras mapeiam cores da paleta do tema + --px-*.
+// Original pixel-art sprites (16x16 and 24x24 grids) for the "Chegou?" game.
+// '.' represents transparency; other letters map to theme palette + --px-* colors.
 
-import type { CompassDirection } from '../../lib/vila'
+import type { CompassDirection } from '../../lib/village'
 
 export const SPRITE_PALETTE: Record<string, string> = {
   k: 'var(--px-shadow)',
@@ -19,8 +19,8 @@ export const SPRITE_PALETTE: Record<string, string> = {
   o: 'var(--px-amber)',
 }
 
-/** Fachada da loja fechada (24×24): placa "LOJA", toldo listrado, vitrine escura e porta fechada. */
-export const LOJA: string[] = [
+/** Closed storefront (24x24): sign, striped awning, dark window, and closed door. */
+export const STORE_FRONT: string[] = [
   '..kkkkkkkkkkkkkkkkkkkk..',
   '.kddddddddddddddddddddk.',
   '.kddydddyyydddyddyydddk.',
@@ -47,8 +47,8 @@ export const LOJA: string[] = [
   'kkkkkkkkkkkkkkkkkkkkkkkk',
 ]
 
-/** Fachada da loja aberta (24×24): placa iluminada, vitrine acesa com Nébula e porta aberta dourada. */
-export const LOJA_ABERTA: string[] = [
+/** Open storefront (24x24): lit sign, illuminated window with Nebula, and golden open door. */
+export const STORE_OPEN: string[] = [
   '..kkkkkkkkkkkkkkkkkkkk..',
   '.kggddddddddddddddddggk.',
   '.kddydddyyydddyddyydddk.',
@@ -75,7 +75,7 @@ export const LOJA_ABERTA: string[] = [
   'kkkkkkkkkkkkkkkkkkkkkkkk',
 ]
 
-/** Console Nébula inventado (16×16): gabinete hexagonal com visor de nebulosa roxa/ciano e controle ao lado. */
+/** Fictional Nebula console (16x16): hexagonal body with purple/cyan nebula visor and controller beside it. */
 export const NEBULA: string[] = [
   '....y...........',
   '..kkkkkkkkkk....',
@@ -95,8 +95,8 @@ export const NEBULA: string[] = [
   '................',
 ]
 
-/** Cliente comemorando a compra (16×16): frente, braços erguidos e brilhos de vitória. */
-export const CLIENTE_FELIZ: string[] = [
+/** Customer celebrating a purchase (16x16): front view, arms raised, and victory sparkles. */
+export const HAPPY_CUSTOMER: string[] = [
   '.y...kkkkk...y..',
   '....kpppppk.....',
   '.k..kpppppk..k..',
@@ -115,8 +115,8 @@ export const CLIENTE_FELIZ: string[] = [
   '................',
 ]
 
-/** Sino parado / quadro 1 (16×16) para a Rodada 3. */
-export const SINO_A: string[] = [
+/** Still bell / frame 1 (16x16) for Round 3. */
+export const BELL_A: string[] = [
   '.......kk.......',
   '......kyyk......',
   '.....kwwwwk.....',
@@ -135,8 +135,8 @@ export const SINO_A: string[] = [
   '................',
 ]
 
-/** Sino tremendo / quadro 2 (16×16) com badalo deslocado e ondas de som. */
-export const SINO_B: string[] = [
+/** Ringing bell / frame 2 (16x16) with shifted clapper and sound waves. */
+export const BELL_B: string[] = [
   '........kk......',
   '.c.....kyyk...c.',
   'c.r...kwwwwk.r.c',
@@ -155,8 +155,8 @@ export const SINO_B: string[] = [
   '................',
 ]
 
-/** Troféu dourado de arcade (16×16) para o 1º lugar e campeão. */
-export const TROFEU: string[] = [
+/** Golden arcade trophy (16x16) for 1st place and champion. */
+export const TROPHY: string[] = [
   '................',
   '...kkkkkkkkkk...',
   '.kkkwyyyyyyokkk.',
@@ -175,8 +175,8 @@ export const TROFEU: string[] = [
   '................',
 ]
 
-/** Estrela brilhante (16×16) para destaque do campeão. */
-export const ESTRELA: string[] = [
+/** Shining star (16x16) for champion highlight. */
+export const STAR: string[] = [
   '.......k........',
   '..c...kwk...c...',
   '......kyk.......',
@@ -195,8 +195,8 @@ export const ESTRELA: string[] = [
   '................',
 ]
 
-/** Ícone genérico de produto (16×16) para os distratores nas rodadas 2 e 3. */
-export const PRODUTO_GENERICO: string[] = [
+/** Generic product icon (16x16) for distractor items in Rounds 2 and 3. */
+export const GENERIC_PRODUCT: string[] = [
   '................',
   '....kkkkkkkk....',
   '..kksssssssskk..',
@@ -216,22 +216,22 @@ export const PRODUTO_GENERICO: string[] = [
 ]
 
 export const ALL_SPRITES = {
-  LOJA,
-  LOJA_ABERTA,
+  STORE_FRONT,
+  STORE_OPEN,
   NEBULA,
-  CLIENTE_FELIZ,
-  SINO_A,
-  SINO_B,
-  TROFEU,
-  ESTRELA,
-  PRODUTO_GENERICO,
+  HAPPY_CUSTOMER,
+  BELL_A,
+  BELL_B,
+  TROPHY,
+  STAR,
+  GENERIC_PRODUCT,
 } as const
 
 export type SpriteName = keyof typeof ALL_SPRITES
 
-/* ---------- Herói da Rodada 1 (exatamente conforme docs/superpowers/specs/assets/heroi-referencia.py) ---------- */
+/* ---------- Round 1 Hero (matches docs/superpowers/specs/assets/heroi-referencia.py) ---------- */
 
-export const HEROI_PALETTE: Record<string, string> = {
+export const HERO_PALETTE: Record<string, string> = {
   o: '#241c2c',
   h: '#46345a',
   H: '#685082',
@@ -250,7 +250,7 @@ export const HEROI_PALETTE: Record<string, string> = {
   r: '#e84050',
 }
 
-const HEROI_HEAD_F: readonly string[] = [
+const HERO_HEAD_F: readonly string[] = [
   '................',
   '.....oooooo.....',
   '....oHHHhhho....',
@@ -263,10 +263,10 @@ const HEROI_HEAD_F: readonly string[] = [
   '....osrssrso....',
 ]
 
-const HEROI_BODY_F: readonly string[] = ['...ojjjzzjjjo...', '..osjjjzzjjjso..', '...oJjjzzjjJo...', '....oppopppo....']
+const HERO_BODY_F: readonly string[] = ['...ojjjzzjjjo...', '..osjjjzzjjjso..', '...oJjjzzjjJo...', '....oppopppo....']
 
-const HEROI_HEAD_B: readonly string[] = [
-  ...HEROI_HEAD_F.slice(0, 5),
+const HERO_HEAD_B: readonly string[] = [
+  ...HERO_HEAD_F.slice(0, 5),
   '..ochhhhhhhhco..',
   '..ochhhhhhhhco..',
   '...ohhhhhhhho...',
@@ -274,12 +274,12 @@ const HEROI_HEAD_B: readonly string[] = [
   '....oSSSSSSo....',
 ]
 
-const HEROI_BODY_B: readonly string[] = ['...ojjjjjjjjo...', '..osjjjjjjjjso..', '...oJjjjjjjJo...', '....oppopppo....']
+const HERO_BODY_B: readonly string[] = ['...ojjjjjjjjo...', '..osjjjjjjjjso..', '...oJjjjjjjJo...', '....oppopppo....']
 
-const HEROI_LEG_A: readonly string[] = ['....offo.ofo....', '....ooo..oo.....']
-const HEROI_LEG_B: readonly string[] = ['....ofo.offo....', '.....oo..ooo....']
+const HERO_LEG_A: readonly string[] = ['....offo.ofo....', '....ooo..oo.....']
+const HERO_LEG_B: readonly string[] = ['....ofo.offo....', '.....oo..ooo....']
 
-const HEROI_SIDE: readonly string[] = [
+const HERO_SIDE: readonly string[] = [
   '................',
   '.....oooooo.....',
   '....oHHHhhho....',
@@ -298,23 +298,23 @@ const HEROI_SIDE: readonly string[] = [
 
 const flipArt = (art: readonly string[]): string[] => art.map((row) => [...row].reverse().join(''))
 
-export const HEROI_BAIXO_A: string[] = [...HEROI_HEAD_F, ...HEROI_BODY_F, ...HEROI_LEG_A]
-const HEROI_BAIXO_B: string[] = [...HEROI_HEAD_F, ...HEROI_BODY_F, ...HEROI_LEG_B]
-const HEROI_CIMA_A: string[] = [...HEROI_HEAD_B, ...HEROI_BODY_B, ...HEROI_LEG_A]
-const HEROI_CIMA_B: string[] = [...HEROI_HEAD_B, ...HEROI_BODY_B, ...HEROI_LEG_B]
-const HEROI_ESQUERDA_A: string[] = [...HEROI_SIDE, '.....offo.......', '.....ooo........']
-const HEROI_ESQUERDA_B: string[] = [...HEROI_SIDE, '....ofo.ofo.....', '....oo..oo......']
-const HEROI_DIREITA_A: string[] = flipArt(HEROI_ESQUERDA_A)
-const HEROI_DIREITA_B: string[] = flipArt(HEROI_ESQUERDA_B)
+export const HERO_BAIXO_A: string[] = [...HERO_HEAD_F, ...HERO_BODY_F, ...HERO_LEG_A]
+const HERO_BAIXO_B: string[] = [...HERO_HEAD_F, ...HERO_BODY_F, ...HERO_LEG_B]
+const HERO_CIMA_A: string[] = [...HERO_HEAD_B, ...HERO_BODY_B, ...HERO_LEG_A]
+const HERO_CIMA_B: string[] = [...HERO_HEAD_B, ...HERO_BODY_B, ...HERO_LEG_B]
+const HERO_ESQUERDA_A: string[] = [...HERO_SIDE, '.....offo.......', '.....ooo........']
+const HERO_ESQUERDA_B: string[] = [...HERO_SIDE, '....ofo.ofo.....', '....oo..oo......']
+const HERO_DIREITA_A: string[] = flipArt(HERO_ESQUERDA_A)
+const HERO_DIREITA_B: string[] = flipArt(HERO_ESQUERDA_B)
 
-export const HEROI_FRAMES = {
-  down: [HEROI_BAIXO_A, HEROI_BAIXO_B],
-  up: [HEROI_CIMA_A, HEROI_CIMA_B],
-  left: [HEROI_ESQUERDA_A, HEROI_ESQUERDA_B],
-  right: [HEROI_DIREITA_A, HEROI_DIREITA_B],
+export const HERO_FRAMES = {
+  down: [HERO_BAIXO_A, HERO_BAIXO_B],
+  up: [HERO_CIMA_A, HERO_CIMA_B],
+  left: [HERO_ESQUERDA_A, HERO_ESQUERDA_B],
+  right: [HERO_DIREITA_A, HERO_DIREITA_B],
 } as const
 
-/* ---------- Envelope original 8×6 px das Rodadas 2 e 3 ---------- */
+/* ---------- Original 8x6 px envelope for Rounds 2 and 3 ---------- */
 
 export const ENVELOPE_PALETTE: Record<string, string> = {
   k: '#242840',
@@ -324,10 +324,10 @@ export const ENVELOPE_PALETTE: Record<string, string> = {
 
 export const ENVELOPE_8X6: readonly string[] = ['kkkkkkkk', 'kswwwwsk', 'kwkwwkwk', 'kwwkkwwk', 'kwwwwwwk', 'kkkkkkkk']
 
-/* ---------- Mini-ícones 10×10 px dos 6 produtos das casas da Rodada 3 (demais usam genérico) ---------- */
+/* ---------- 10x10 px mini-icons for the 6 Round 3 map house products (others use generic) ---------- */
 
 export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
-  /** Console Nébula em miniatura: gabinete com visor de nebulosa roxa/ciano. */
+  /** Miniature Nebula console: body with purple/cyan nebula visor. */
   nebula: [
     '.kkkkkkkk.',
     'kssssssssk',
@@ -340,7 +340,7 @@ export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
     '..kkkkkk..',
     '..........',
   ],
-  /** Fone Prisma: arco ciano com almofadas laterais. */
+  /** Prisma headphones: cyan headband with side earcups. */
   prisma: [
     '..kkkkkk..',
     '.kcccccck.',
@@ -353,8 +353,8 @@ export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
     '.kkk..kkk.',
     '..........',
   ],
-  /** Teclado Órbita: compacto mecânico com teclas destacadas. */
-  orbita: [
+  /** Orbit keyboard: compact mechanical with highlighted keys. */
+  orbit: [
     '..........',
     'kkkkkkkkkk',
     'kssssssssk',
@@ -366,7 +366,7 @@ export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
     'kkkkkkkkkk',
     '..........',
   ],
-  /** Monitor Aurora: tela widescreen ciano/menta sobre suporte. */
+  /** Aurora monitor: cyan/mint widescreen display on stand. */
   aurora: [
     'kkkkkkkkkk',
     'kddddddddk',
@@ -379,8 +379,8 @@ export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
     '..kssssk..',
     '..kkkkkk..',
   ],
-  /** Controle Estrela: gamepad com direcional e botões coloridos. */
-  estrela: [
+  /** Star controller: gamepad with D-pad and colored buttons. */
+  star: [
     '..........',
     '.kkkkkkkk.',
     'kssssssssk',
@@ -392,7 +392,7 @@ export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
     '.kk....kk.',
     '..........',
   ],
-  /** Webcam Halo: anel de luz amarelo em volta da lente. */
+  /** Halo webcam: yellow ring light around the lens. */
   halo: [
     '..kkkkkk..',
     '.kyyyyyyk.',
@@ -408,10 +408,10 @@ export const R3_PRODUCT_ICONS: Readonly<Record<string, readonly string[]>> = {
 }
 
 export function productMiniIcon(productId: string): readonly string[] {
-  return R3_PRODUCT_ICONS[productId] ?? PRODUTO_GENERICO
+  return R3_PRODUCT_ICONS[productId] ?? GENERIC_PRODUCT
 }
 
-/* ---------- Setas pixel-art originais 9×9 px (8 direções) para referência da loja na Rodada 1 ---------- */
+/* ---------- Original 9x9 px pixel-art arrows (8 directions) for Round 1 store pointer ---------- */
 
 const flipVertical = (art: readonly string[]): string[] => [...art].reverse()
 const transposeArt = (art: readonly string[]): string[] =>

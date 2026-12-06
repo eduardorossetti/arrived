@@ -1,8 +1,11 @@
+import { useTranslation } from 'react-i18next'
+
+import { formatOrdinal } from '../../i18n/lesson'
 import { formatLessonBreakdown, type LessonLeaderboardEntry } from '../../lib/report'
 import { PixelSprite } from './PixelSprite'
-import { ESTRELA, SPRITE_PALETTE, TROFEU } from './sprites'
+import { SPRITE_PALETTE, STAR, TROPHY } from './sprites'
 
-/** Calcula a posição do aluno (com empates) a partir de qualquer placar ordenado por `total`. */
+/** Computes a student's rank (with ties) from any leaderboard sorted by `total`. */
 export function computeStudentRank(
   board: readonly { userId: string; total: number }[],
   userId: string,
@@ -22,6 +25,7 @@ export function ArcadeScore({
   highlightChampion?: boolean
   compact?: boolean
 }) {
+  const { t } = useTranslation('common')
   const top5 = entries.slice(0, 5)
   const topScore = top5[0]?.total ?? 0
   const iconScale = compact ? 1 : 2
@@ -29,7 +33,7 @@ export function ArcadeScore({
   return (
     <div className={`arcade-score ${compact ? 'arcade-score-compact' : ''}`}>
       {top5.length === 0 ? (
-        <p className="hint arcade-score-empty">Nenhuma pontuação registrada ainda.</p>
+        <p className="hint arcade-score-empty">{t('no_scores_yet')}</p>
       ) : (
         <ol className="arcade-list">
           {top5.map((p) => {
@@ -43,9 +47,9 @@ export function ArcadeScore({
               >
                 <span className="arcade-rank">
                   {isFirst ? (
-                    <PixelSprite art={TROFEU} palette={SPRITE_PALETTE} scale={iconScale} title="Troféu de 1º lugar" />
+                    <PixelSprite art={TROPHY} palette={SPRITE_PALETTE} scale={iconScale} title={t('trophy_1st')} />
                   ) : (
-                    `${rank}º`
+                    formatOrdinal(rank)
                   )}
                 </span>
                 <div className="arcade-info">
@@ -54,19 +58,21 @@ export function ArcadeScore({
                     {isChamp && (
                       <span className="arcade-champ-badge">
                         <PixelSprite
-                          art={ESTRELA}
+                          art={STAR}
                           palette={SPRITE_PALETTE}
                           scale={1}
-                          title="Estrela de campeão"
+                          title={t('champion_star')}
                           className="arcade-star"
                         />
-                        Campeão
+                        {t('champion')}
                       </span>
                     )}
                   </div>
                   <span className="arcade-breakdown">{formatLessonBreakdown(p)}</span>
                 </div>
-                <span className="arcade-total">{p.total} PTS</span>
+                <span className="arcade-total">
+                  {p.total} {t('pts_upper')}
+                </span>
               </li>
             )
           })}

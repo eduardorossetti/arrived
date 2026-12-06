@@ -1,4 +1,6 @@
-import { ESTACAO1, ESTACAO2, ESTACAO3, VOTO } from './content'
+import i18n from '../i18n'
+import { localizedStation1, localizedStation2, localizedStation3, localizedVote } from '../i18n/lesson'
+import { STATION3 } from './content'
 import { type OrderPayload, orderPayload, payloadString, station1, station2, station3, votePayload } from './payload'
 import { correctE1, correctE2 } from './report'
 
@@ -12,7 +14,11 @@ export function namedSubs(
 ): NamedEntry[] {
   return subs
     .filter((s) => s.step === step)
-    .map((s) => ({ userId: s.user_id, name: names.get(s.user_id) ?? 'Cliente', payload: s.payload }))
+    .map((s) => ({
+      userId: s.user_id,
+      name: names.get(s.user_id) ?? i18n.t('common:customer_fallback'),
+      payload: s.payload,
+    }))
 }
 
 export function buildNamesMap(
@@ -32,7 +38,7 @@ function isNotOlder(candidate: string, current: string): boolean {
   return candidate >= current
 }
 
-/** Mescla envios da sala com os envios locais do aluno para evitar atraso visual logo após enviar. */
+/** Merges room submissions with the student's local submissions to avoid visual lag right after submitting. */
 export function mergeRoomSubmissions(
   roomSubs: readonly Submission[],
   mine: Readonly<Record<string, Submission>>,
@@ -70,21 +76,21 @@ export function extractTextAnswers(
     .filter((s) => s.step === step)
     .map((s) => ({
       id: s.id,
-      who: names.get(s.user_id) ?? 'Cliente',
+      who: names.get(s.user_id) ?? i18n.t('common:customer_fallback'),
       text: payloadString(s.payload, field).trim(),
     }))
     .filter((a) => a.text)
 }
 
 export function summarizeVotes(subs: readonly Pick<Submission, 'step' | 'payload'>[]) {
-  const votes = subs.filter((s) => s.step === 'voto')
+  const votes = subs.filter((s) => s.step === 'vote')
   const parsed = votes.map((s) => votePayload(s.payload))
   const total = parsed.length
-  const options = VOTO.opcoes.map((o) => {
-    const count = parsed.filter((v) => v.rodada === o.id).length
+  const options = localizedVote().options.map((o) => {
+    const count = parsed.filter((v) => v.round === o.id).length
     return {
       id: o.id,
-      nome: o.nome,
+      name: o.name,
       count,
       ratio: total === 0 ? 0 : count / total,
       correct: o.id === 3,
@@ -94,26 +100,27 @@ export function summarizeVotes(subs: readonly Pick<Submission, 'step' | 'payload
 }
 
 export function summarizeE1(subs: readonly Pick<Submission, 'step' | 'payload'>[]) {
+  const station1Copy = localizedStation1()
   const answers = subs.filter((s) => s.step === 'e1')
   const parsed = answers.map((s) => station1(s.payload))
   const total = answers.length
   const allCorrect = answers.filter((s) => correctE1(s.payload)).length
-  const questions = ESTACAO1.perguntas.map((q) => {
-    const options = q.opcoes.map((o) => {
+  const questions = station1Copy.questions.map((q) => {
+    const options = q.options.map((o) => {
       const count = parsed.filter((a) => a[q.id] === o.id).length
       return {
         id: o.id,
-        texto: o.texto,
+        text: o.text,
         count,
         ratio: total === 0 ? 0 : count / total,
-        correct: o.id === q.gabarito,
+        correct: o.id === q.answerKey,
       }
     })
     const correctCount = options.find((o) => o.correct)?.count ?? 0
     return {
       id: q.id,
-      rotulo: q.rotulo,
-      gabarito: q.gabarito,
+      label: q.label,
+      answerKey: q.answerKey,
       correctCount,
       correctRatio: total === 0 ? 0 : correctCount / total,
       options,
@@ -128,41 +135,43 @@ export function summarizeE1(subs: readonly Pick<Submission, 'step' | 'payload'>[
 }
 
 export function summarizeE2(subs: readonly Pick<Submission, 'step' | 'payload'>[]) {
+  const station2Copy = localizedStation2()
   const answers = subs.filter((s) => s.step === 'e2')
   const parsed = answers.map((s) => station2(s.payload))
   const total = parsed.length
-  const gabarito = new Set<string>(ESTACAO2.gabarito)
+  const answerKey = new Set<string>(station2Copy.answerKey)
   const allCorrect = answers.filter((s) => correctE2(s.payload)).length
-  const opcoes = ESTACAO2.opcoes.map((o) => {
-    const count = parsed.filter((a) => a.rodada3.includes(o.id)).length
+  const options = station2Copy.options.map((o) => {
+    const count = parsed.filter((a) => a.round3.includes(o.id)).length
     return {
       id: o.id,
-      nome: o.nome,
+      name: o.name,
       count,
       ratio: total === 0 ? 0 : count / total,
-      correct: gabarito.has(o.id),
+      correct: answerKey.has(o.id),
     }
   })
   return {
     total,
     allCorrect,
     allCorrectRatio: total === 0 ? 0 : allCorrect / total,
-    opcoes,
+    options,
   }
 }
 
 export function summarizeE3(subs: readonly Pick<Submission, 'step' | 'payload'>[]) {
+  const station3Copy = localizedStation3()
   const answers = subs.filter((s) => s.step === 'e3')
   const parsed = answers.map((s) => station3(s.payload))
   const total = parsed.length
-  const options = ESTACAO3.ordens.map((o) => {
-    const count = parsed.filter((a) => a.escolha === o.id).length
+  const options = station3Copy.proposals.map((o) => {
+    const count = parsed.filter((a) => a.choice === o.id).length
     return {
       id: o.id,
-      titulo: o.titulo,
+      title: o.title,
       count,
       ratio: total === 0 ? 0 : count / total,
-      correct: o.id === ESTACAO3.gabarito,
+      correct: o.id === STATION3.answerKey,
     }
   })
   return { total, options }
@@ -180,12 +189,12 @@ export function listPublishedOrders(
   names: ReadonlyMap<string, string>,
 ): PublishedOrderItem[] {
   return subs
-    .filter((s) => s.step === 'encomenda')
+    .filter((s) => s.step === 'order')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((s) => ({
       id: s.id,
       userId: s.user_id,
-      author: names.get(s.user_id) ?? 'Cliente',
+      author: names.get(s.user_id) ?? i18n.t('common:customer_fallback'),
       order: orderPayload(s.payload),
     }))
 }
