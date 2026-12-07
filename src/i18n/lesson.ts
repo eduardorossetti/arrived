@@ -474,7 +474,7 @@ export function useLesson() {
     const tt = (key: string, options?: Record<string, unknown>) => (options ? t(key, options) : t(key))
     return {
       meta: {
-        title: 'Chegou?',
+        title: tt('meta.title'),
         fullTitle: tt('meta.fullTitle'),
         subject: tt('meta.subject'),
         course: tt('meta.course'),

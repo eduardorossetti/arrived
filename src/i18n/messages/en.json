@@ -83,7 +83,7 @@
     "cues": {
       "opening": "Welcome to Software Design Patterns. The course objectives are on your phone or on screen: reducing coupling between components and evaluating alternatives for maintainability and extensibility. Below them are the six objectives for this lesson, one per Bloom level — we will climb from Remember all the way to Create, and I will call out each level as we move. Today the store is launching the Nebula console, with no set time. Join using the QR code.",
       "word": "We start at the Remember level of Bloom’s taxonomy. Quick question: how do you find out that a package has arrived? One word only. I am starting the 30-second timer. (Debrief: “Look at the cloud — some people keep checking tracking and others wait for a notification. Today we will test which approach works better.”)",
-      "r1": "We move into Understand with the game \"Chegou?\". Round 1 — Visit the store: you have 60 seconds to walk through the village to the store, using the arrow keys or D-pad, and check whether the Nebula has arrived. If it is not there yet, head back home; it arrives at some point and can sell out — if you arrive after it is gone, you miss it. Starting the timer.",
+      "r1": "We move into Understand with the game \"Arrived?\". Round 1 — Visit the store: you have 60 seconds to walk through the village to the store, using the arrow keys or D-pad, and check whether the Nebula has arrived. If it is not there yet, head back home; it arrives at some point and can sell out — if you arrive after it is gone, you miss it. Starting the timer.",
       "r1_result": "Look at the numbers and the dilemma of visiting the store repeatedly: checking too often wastes trips; checking too rarely makes you buy late or find it sold out.",
       "r2": "Still in Understand. Round 2 — The store notifies everyone: to avoid wasted trips, the store now sends spam notifying every house in the village about everything that arrives in stock. Careful: click Buy only when the alert is for the Nebula console. Go!",
       "r2_result": "Zero wasted trips, but look at how many useless alerts everyone got — resources wasted notifying the wrong customers, and anyone rushing bought the wrong item. Compare with Round 1 in the table.",
@@ -135,7 +135,7 @@
     "example_order_event": "arrived",
     "example_order_sub1": "CustomerApp",
     "example_order_sub2": "CustomerEmail",
-    "game_kicker": "Game · Chegou?",
+    "game_kicker": "Game · Arrived?",
     "r2_intro": "The store sends a letter to every house whenever any product arrives.",
     "r2_title": "Sending spam",
     "in_village": "In the village",
@@ -283,7 +283,7 @@
     "calculating_rank": "Calculating your rank…",
     "finished_rank": "You finished {{rank}} of {{total}}",
     "no_scored_subs": "No scored submissions recorded.",
-    "game_row_label": "“Chegou?” Game (R1/R2/R3)",
+    "game_row_label": "“Arrived?” Game (R1/R2/R3)",
     "model_row_label": "Model — Your Observer",
     "class_leaderboard_kicker": "Final leaderboard · Top 5",
     "class_podium_title": "CLASS PODIUM"
@@ -385,7 +385,7 @@
     "sub_nebula_no_buy": "subscribed to Nebula, did not buy",
     "not_sub_nebula": "did not subscribe to Nebula",
     "game_total_part": "Game total: {{total}} pts",
-    "game_heading": "“Chegou?” Game (Understand)",
+    "game_heading": "“Arrived?” Game (Understand)",
     "r1_label": "Round 1 — Visit the store:",
     "r2_label": "Round 2 — The store notifies everyone:",
     "r3_label": "Round 3 — Subscription:",
@@ -583,7 +583,8 @@
   },
   "lesson": {
     "meta": {
-      "fullTitle": "Chegou? — the Observer pattern",
+      "title": "Arrived?",
+      "fullTitle": "Arrived? — the Observer pattern",
       "subject": "Software Design Patterns",
       "course": "Computing Education · PPGCC Unesp"
     },

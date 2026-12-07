@@ -583,6 +583,7 @@
   },
   "lesson": {
     "meta": {
+      "title": "Chegou?",
       "fullTitle": "Chegou? — o padrão Observer",
       "subject": "Padrões de Projeto de Software",
       "course": "Educação em Computação · PPGCC Unesp"

@@ -1,4 +1,4 @@
-# Chegou? — the Observer pattern
+# Arrived? — the Observer pattern
 
 An interactive lesson (~22 minutes) on the **Observer** design pattern, created for the **Software Design Patterns** course (Computing Education · PPGCC Unesp). Students experience three ways to follow the launch of the **Nebula** console (walking through the village to check the store, broadcasting spam to everyone, and using a subscription mechanism), discover the Observer roles using Refactoring.Guru terminology and illustrations, investigate decoupling in a JCR-indexed paper, evaluate solutions, build their own Observer skeleton, and finish by revealing the real `subscribe()` running on the platform itself.
 
@@ -21,7 +21,7 @@ pnpm run dev
 
 ## Lesson flow
 
-Opening (course goals + Nebula + QR) → word cloud (**Remember**) → *Chegou?* game in 3 rounds + results + vote (**Understand**) → theory *Why did it work?* → guesses and lesson objective → Station 1: roles in a video channel (**Apply**) → Station 2: research in Eugster et al. (2003), JCR (**Analyze**) → Station 3: polling vs Observer (**Evaluate**) → your Observer skeleton + gallery and platform reveal (**Create**) → final podium → individual (A4) and class reports.
+Opening (course goals + Nebula + QR) → word cloud (**Remember**) → *Arrived?* game in 3 rounds + results + vote (**Understand**) → theory *Why did it work?* → guesses and lesson objective → Station 1: roles in a video channel (**Apply**) → Station 2: research in Eugster et al. (2003), JCR (**Analyze**) → Station 3: polling vs Observer (**Evaluate**) → your Observer skeleton + gallery and platform reveal (**Create**) → final podium → individual (A4) and class reports.
 
 ## Verification
 

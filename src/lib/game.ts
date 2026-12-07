@@ -1,4 +1,4 @@
-// Deterministic engine for the "Chegou?" game (PRNG, arrival schedules, clock, and metrics).
+// Deterministic engine for the "Arrived?" game (PRNG, arrival schedules, clock, and metrics).
 
 import { translate } from '../i18n'
 import { normalizeWord } from './cloud'
@@ -401,7 +401,7 @@ export const pct = (ratio: number) => `${Math.round(ratio * 100)}%`
 /* ---------- game scoring (rounds 1–3) ---------- */
 
 /**
- * Scoring rules for the "Chegou?" game (per round, floor 0):
+ * Scoring rules for the "Arrived?" game (per round, floor 0):
  * - Buying the target product (Nebula): +100 points.
  * - Speed bonus: up to +50 points, decreasing linearly with delay (0 s → +50; >=10 s → 0).
  * - Round 1: -5 per wasted visit. In the `r1` payload, `visits` counts only trips to the store *before*

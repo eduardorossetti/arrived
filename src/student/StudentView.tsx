@@ -582,7 +582,7 @@ function StudentStage({ ctx }: { ctx: Ctx }) {
   }
 }
 
-/* ---------- "Chegou?" Game — Rounds 1, 2, and 3 ---------- */
+/* ---------- "Arrived?" Game — Rounds 1, 2, and 3 ---------- */
 
 function StudentScoreBox({
   roundLabel,

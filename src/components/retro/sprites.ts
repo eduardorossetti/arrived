@@ -1,4 +1,4 @@
-// Original pixel-art sprites (16x16 and 24x24 grids) for the "Chegou?" game.
+// Original pixel-art sprites (16x16 and 24x24 grids) for the "Arrived?" game.
 // '.' represents transparency; other letters map to theme palette + --px-* colors.
 
 import type { CompassDirection } from '../../lib/village'
